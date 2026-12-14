@@ -25,3 +25,5 @@ The optional AI adapter accepts scroll text and structured metadata as data and 
 ## Future scope
 
 A commercial marketplace could be evaluated independently of this registry. Payments, subscriptions, accounts, private distribution and automated scroll execution are outside the current design.
+
+The public catalog uses hash routes so individual links can be refreshed on Pages.
