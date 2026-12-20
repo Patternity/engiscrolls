@@ -315,7 +315,7 @@ function App() {
     <header className="site-header"><div className="shell nav">
       <a className="brand" href="#/"><img src={base + 'mark.svg'} alt=""/>EngiScrolls</a>
       <nav aria-label="Main navigation">{routes.map(([path, label]) => <a key={path} href={'#' + path} aria-current={route === path || (path === '/catalog' && route.startsWith('/scroll/')) || (path === '/community' && route.startsWith('/authors/')) ? 'page' : undefined}>{label}</a>)}</nav>
-      <a className="button nav-submit" href="#/submit" aria-current={route === '/submit' ? 'page' : undefined}>Submit<span aria-hidden="true"> ↗</span></a>
+      {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
     </div></header>
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
