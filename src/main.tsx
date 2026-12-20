@@ -288,18 +288,39 @@ function About() {
   </>;
 }
 
+type ScrollPosition = { page: number; catalog: number };
+
 function App() {
-  const [route, setRoute] = useState(currentRoute);
+  const [navigation, setNavigation] = useState(() => ({ route: currentRoute(), position: undefined as ScrollPosition | undefined }));
+  const { route } = navigation;
   const [state, setState] = useState<CatalogState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const main = useRef<HTMLElement>(null);
   const community = useCommunity();
   const scrolls = state.status === 'ready' ? state.data.scrolls : [];
-  const previousRoute = useRef(route);
+  const firstNavigation = useRef(navigation);
   useEffect(() => {
     const restoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
-    function routeChange() { setRoute(currentRoute()); }
+
+    const positions = new Map<string, ScrollPosition>();
+    function entryKey(): string {
+      const current = window.history.state?.engiscrollsEntry;
+      if (typeof current === 'string') return current;
+      const key = crypto.randomUUID();
+      window.history.replaceState({ ...window.history.state, engiscrollsEntry: key }, '');
+      return key;
+    }
+
+    let currentEntry = entryKey();
+    function routeChange() {
+      positions.set(currentEntry, {
+        page: window.scrollY,
+        catalog: main.current?.querySelector('.catalog-content')?.scrollTop ?? 0,
+      });
+      currentEntry = entryKey();
+      setNavigation({ route: currentRoute(), position: positions.get(currentEntry) });
+    }
     window.addEventListener('hashchange', routeChange);
     return () => {
       window.removeEventListener('hashchange', routeChange);
@@ -307,11 +328,11 @@ function App() {
     };
   }, []);
   useLayoutEffect(() => {
-    if (previousRoute.current === route) return;
-    previousRoute.current = route;
+    if (firstNavigation.current === navigation) return;
     main.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }, [route]);
+    window.scrollTo(0, navigation.position?.page ?? 0);
+    main.current?.querySelector('.catalog-content')?.scrollTo(0, navigation.position?.catalog ?? 0);
+  }, [navigation]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(base + 'catalog.json', { signal: controller.signal }).then(async response => {
