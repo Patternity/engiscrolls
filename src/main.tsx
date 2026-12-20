@@ -13,6 +13,7 @@ import scrollTemplate from '../specification/SCROLL.template.md?raw';
 import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
 import { PageHeading } from './PageHeading';
+import { useEngineeringGrid } from './useEngineeringGrid';
 import './style.css';
 
 const base = import.meta.env.BASE_URL;
@@ -38,120 +39,10 @@ function Copy({ value, label }: { value: string; label: string }) {
 }
 
 function Home() {
-  const hero = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!hero.current) return;
-    const element = hero.current;
-    const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
-    let frame = 0;
-    let previousTime = 0;
-    let x = 0;
-    let y = 0;
-    let targetX = 0;
-    let targetY = 0;
-    let gridX = 0;
-    let gridY = 0;
-    let directionX = 0;
-    let directionY = 0;
-    let driftX = 0;
-    let driftY = 0;
-    let followX = 0;
-    let followY = 0;
-    let drifting = false;
-    let pointer: { x: number; y: number } | undefined;
-
-    function animate(time: number) {
-      frame = 0;
-      const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
-      const followTime = 180;
-      const driftTime = 480;
-      const easing = 1 - Math.exp(-elapsed / followTime);
-      const driftEasing = 1 - Math.exp(-elapsed / driftTime);
-      const cruiseX = drifting ? directionX * .006 : 0;
-      const cruiseY = drifting ? directionY * .006 : 0;
-      // Integrate the easing curve so the first drift frame starts at the exit velocity.
-      const distanceX = cruiseX * elapsed + (driftX - cruiseX) * driftTime * driftEasing;
-      const distanceY = cruiseY * elapsed + (driftY - cruiseY) * driftTime * driftEasing;
-      // The grid repeats every 128px, so wrapping is visually continuous.
-      gridX = (gridX + distanceX) % 128;
-      gridY = (gridY + distanceY) % 128;
-      driftX += (cruiseX - driftX) * driftEasing;
-      driftY += (cruiseY - driftY) * driftEasing;
-      x += (targetX - x) * easing;
-      y += (targetY - y) * easing;
-      const moving = Math.abs(targetX - x) > .05 || Math.abs(targetY - y) > .05;
-      if (!moving) {
-        x = targetX;
-        y = targetY;
-      }
-      followX = (targetX - x) / followTime;
-      followY = (targetY - y) / followTime;
-      element.style.setProperty('--hero-x', x + 'px');
-      element.style.setProperty('--hero-y', y + 'px');
-      element.style.setProperty('--grid-x', (gridX + x) + 'px');
-      element.style.setProperty('--grid-y', (gridY + y) + 'px');
-      const active = moving || drifting || Math.hypot(driftX, driftY) > .0001;
-      previousTime = active ? time : 0;
-      if (active) frame = requestAnimationFrame(animate);
-    }
-
-    function aim(event: PointerEvent) {
-      if (!motion.matches || event.pointerType !== 'mouse') return;
-      if (pointer) {
-        const dx = event.clientX - pointer.x;
-        const dy = event.clientY - pointer.y;
-        const distance = Math.hypot(dx, dy);
-        if (distance >= 2) {
-          directionX = dx / distance;
-          directionY = dy / distance;
-        }
-      }
-      pointer = { x: event.clientX, y: event.clientY };
-      drifting = false;
-      const bounds = element.getBoundingClientRect();
-      targetX = ((event.clientX - bounds.left) / bounds.width - .5) * 36;
-      targetY = ((event.clientY - bounds.top) / bounds.height - .5) * 24;
-      if (!frame) frame = requestAnimationFrame(animate);
-    }
-
-    function release() {
-      if (!motion.matches) return;
-      pointer = undefined;
-      driftX += followX;
-      driftY += followY;
-      followX = followY = 0;
-      drifting = directionX !== 0 || directionY !== 0;
-      targetX = x;
-      targetY = y;
-      if (!frame && (drifting || driftX || driftY)) frame = requestAnimationFrame(animate);
-    }
-
-    function reset() {
-      cancelAnimationFrame(frame);
-      frame = previousTime = x = y = targetX = targetY = 0;
-      gridX = gridY = directionX = directionY = driftX = driftY = followX = followY = 0;
-      drifting = false;
-      pointer = undefined;
-      element.style.removeProperty('--grid-x');
-      element.style.removeProperty('--grid-y');
-      element.style.removeProperty('--hero-x');
-      element.style.removeProperty('--hero-y');
-    }
-
-    element.addEventListener('pointermove', aim, { passive: true });
-    element.addEventListener('pointerleave', release);
-    motion.addEventListener('change', reset);
-    return () => {
-      element.removeEventListener('pointermove', aim);
-      element.removeEventListener('pointerleave', release);
-      motion.removeEventListener('change', reset);
-      reset();
-    };
-  }, []);
+  const grid = useEngineeringGrid();
 
   return <>
-    <section className="hero" ref={hero}>
+    <section className="hero engineering-grid" ref={grid}>
       <div className="hero-text">
         <p className="eyebrow">Patternity · Open registry</p>
         <h1>Engineering knowledge<br/>built to be reused.</h1>
@@ -173,6 +64,7 @@ function Home() {
 
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
 function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void }) {
+  const grid = useEngineeringGrid();
   const [filters, setFilters] = useState(defaults);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const items = state.status === 'ready' ? state.data.scrolls : [];
@@ -191,9 +83,9 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
     }));
   }
   return <>
-    <section className="catalog-intro">
+    <section className="catalog-intro engineering-grid" ref={grid}>
       <div className="catalog-title">
-        <PageHeading label="Discovery">EngiScroll catalog</PageHeading>
+        <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
         <p>Find an approved revision for your engineering task.</p>
       </div>
       <div className="catalog-search">

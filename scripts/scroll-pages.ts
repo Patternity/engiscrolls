@@ -17,7 +17,7 @@ export async function scrollPage(template: string, scroll: Scroll) {
   const parent = pkg.archive.slice(0, -'package.zip'.length);
   const title = escape(metadata.title);
   const href = (path: string) => escape(path);
-  const content = `<main class="shell main"><header class="page-heading"><p class="eyebrow">EngiScroll · v${escape(metadata.version)}</p>
+  const content = `<main class="shell main"><header class="page-heading engineering-grid"><p class="eyebrow">EngiScroll · v${escape(metadata.version)}</p>
 <h1>${title}</h1><p class="lead">${escape(metadata.summary)}</p></header>
 <section class="panel" aria-label="Approved package"><dl><dt>EngiScroll version</dt><dd>${escape(metadata.version)}</dd>
 <dt>Approved Git revision</dt><dd><a href="${href(entry.source.repository + '/commit/' + entry.source.revision)}">${entry.source.revision}</a></dd>
