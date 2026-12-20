@@ -25,7 +25,7 @@ const highlight = createLowlight({ bash, sh: bash, json, javascript, js: javascr
   python, py: python, yaml });
 type OpenDocument = 'readme' | 'method' | 'skill' | 'manifest' | 'requirements' | 'inventory';
 
-export default function PackageDetail({ scroll }: { scroll: Scroll }) {
+export default function PackageDetail({ scroll, agent = false }: { scroll: Scroll; agent?: boolean }) {
   const pkg = scroll.package!;
   const source = scroll.entry.source;
   const [activeDocument, setDocument] = useState<OpenDocument>('readme');
@@ -73,7 +73,7 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
         <button key={key} className="button" aria-pressed={activeDocument === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}
     </div>
     <article className="panel package-document" aria-label={documents[activeDocument]}>
-      {activeDocument === 'readme' && cover && !pkg.readme.includes(pkg.manifest.cover!) && <img className="package-image" src={base + cover} alt="" />}
+      {!agent && activeDocument === 'readme' && cover && !pkg.readme.includes(pkg.manifest.cover!) && <img className="package-image" src={base + cover} alt="" />}
       {activeDocument === 'skill' && <button className="button" onClick={() => download('SKILL.md', pkg.skill)}>Download SKILL.md</button>}
       {rendered && <div className="document"><Markdown skipHtml remarkPlugins={capabilities.tables ? [remarkGfm] : []}
         urlTransform={url => url}
@@ -88,7 +88,7 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
           img: ({ src, alt }) => {
             const file = src && localReference(src, path);
             const image = file && Object.hasOwn(pkg.images, file) && pkg.images[file];
-            return capabilities.localImages && image ? <img className="package-image" src={base + image} alt={alt ?? ''}/> : <span>{alt}</span>;
+            return !agent && capabilities.localImages && image ? <img className="package-image" src={base + image} alt={alt ?? ''}/> : <span>{alt}</span>;
           },
           code: ({ className, children }) => {
             const language = /^language-([a-z0-9-]+)$/i.exec(className ?? '')?.[1];

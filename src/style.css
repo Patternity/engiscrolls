@@ -290,7 +290,7 @@ body { overflow-x: clip }
     padding-bottom: 0;
   }
   .catalog-intro .page-heading { padding-top: 1.35rem }
-  .catalog-content {
+  .catalog-layout .catalog-content {
     contain: size;
     min-height: 14rem;
     overflow: auto;
@@ -321,3 +321,29 @@ body { overflow-x: clip }
 @media (max-width: 760px) {
   .author-layout { grid-template-columns: minmax(0, 1fr); gap: 0 }
 }
+
+.repository-stars { display: inline-block; margin-inline-start: .65rem; font-size: .875rem; font-weight: 500; color: var(--muted) }
+
+.brand-lockup { position: relative; display: flex }
+.mode-easter-egg {
+  position: absolute;
+  right: 4.5px;
+  bottom: calc(50% + 3px);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 22px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mode-easter-egg:hover, .mode-easter-egg:focus-visible { color: var(--ink) }
+@media (max-width: 760px) { .brand-lockup { margin-top: .4rem } }
+@media (min-width: 761px) and (max-width: 1080px) {
+  .site-header .nav { gap: .85rem }
+  .site-header .nav nav { gap: .65rem }
+}
+
+.catalog-more { margin-top: 1rem }

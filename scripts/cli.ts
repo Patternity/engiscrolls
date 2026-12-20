@@ -10,7 +10,7 @@ import { classifyApproval, verifyAgentPolicyJob, verifyTrustedRun, type Approval
 import { agentGrant, agentGrantsAt, eligibleAgentPublication } from './agent-policy';
 import { agentOnlyIndex, publicationValidation } from '../src/agent-catalog';
 
-type PublicationEvidence = { kind: Approval; link: string; actor: number; base: string; epoch: number };
+type PublicationEvidence = { kind: Approval; link: string; actor: number; base: string; epoch: number; publishedAt: string };
 
 const initialDirectCommits = new Set(['40e3025c68936fcd3387f46c7fa1e441c64cf402', '438aa137ab3ed22ef09d77588202a6bd0177821a']);
 const bootstrap = '24ece30a0db05dd4fea28de8c9d44c369924520e';
@@ -78,7 +78,7 @@ async function approval(merged: string, base: string, head: string, paths: strin
   if (kind === 'maintainer-self') {
     check(canSelfPublish(pull.user.id, paths), 'Self-publication is limited to the maintainer’s personal namespace and first-party registry entries');
   }
-  return { kind, actor: pull.user.id, base, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
+  return { kind, actor: pull.user.id, base, publishedAt: detail.merged_at, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
 }
 
 async function verifyMain(head: string) {
@@ -87,9 +87,10 @@ async function verifyMain(head: string) {
   const history = git('rev-list', '--first-parent', '--parents', '--reverse', `${bootstrap}..${head}`).trim();
   const evidence = new Map<string, PublicationEvidence>();
   const revisions = new Map<string, { entry: Entry; evidence: PublicationEvidence }>();
+  const firstDates = new Map<string, string>();
   let epoch = 0;
   await verifyCommit(repo, bootstrap, 49353940);
-  if (!history) return { evidence, revisions };
+  if (!history) return { evidence, revisions, firstDates };
   for (const row of history.split('\n')) {
     const [merged, base, second, ...other] = row.split(' ');
     check(!other.length, 'Octopus merges are forbidden');
@@ -105,11 +106,12 @@ async function verifyMain(head: string) {
       evidence.set(path, link);
       if (git('ls-tree', merged, '--', path).trim()) {
         const entry = readEntry(merged, path);
+        if (!firstDates.has(entry.id)) firstDates.set(entry.id, link.publishedAt);
         if (entry.schemaVersion === 2) revisions.set(entry.id + '@' + entry.source.revision, { entry, evidence: link });
       }
     }
   }
-  return { evidence, revisions };
+  return { evidence, revisions, firstDates };
 }
 
 async function catalog() {
@@ -130,6 +132,7 @@ async function catalog() {
         'Independent publication-time agent policy verification failed');
     }
     return { ...scroll, approval: proof?.link, approvalType: proof?.kind, epoch: proof?.epoch,
+      firstPublishedAt: verified?.firstDates.get(entry.id), updatedAt: proof?.publishedAt,
       validation: publicationValidation(proof?.kind) };
   }
   const result = await makeCatalog(entries, async entry => {
@@ -148,6 +151,11 @@ async function catalog() {
       console.warn(`Historical package unavailable: ${entry.id} @ ${entry.source.revision}`);
     }
   }
+  result.history = historical.flatMap(scroll => scroll.package ? [{
+    id: scroll.entry.id, revision: scroll.entry.source.revision, release: scroll.metadata.version,
+    audience: scroll.metadata.audience ?? 'general', epoch: scroll.epoch, publishedAt: scroll.updatedAt,
+    archive: scroll.package.archive, sha256: scroll.package.sha256, source: scroll.entry.source.repository,
+  }] : []);
   await mkdir('public', { recursive: true });
   await writeFile('public/catalog.json.tmp', JSON.stringify(result) + '\n');
   await rename('public/catalog.json.tmp', 'public/catalog.json');

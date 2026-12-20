@@ -15,7 +15,8 @@ export async function scrollPage(template: string, scroll: Scroll) {
   if (scroll.entry.schemaVersion !== 2 || !scroll.package) return;
   const { entry, metadata, package: pkg } = scroll;
   const parent = pkg.archive.slice(0, -'package.zip'.length);
-  const title = escape(metadata.title);
+  const restricted = metadata.audience === 'agent-only';
+  const title = restricted ? 'Agent Only EngiScroll' : escape(metadata.title);
   const href = (path: string) => escape(path);
   const content = `<main class="shell main"><header class="page-heading engineering-grid"><p class="eyebrow">EngiScroll · v${escape(metadata.version)}</p>
 <h1>${title}</h1><p class="lead">${escape(metadata.summary)}</p></header>

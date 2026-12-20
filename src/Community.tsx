@@ -1,6 +1,6 @@
 import { PageHeading } from './PageHeading';
 import { useEffect, useState } from 'react';
-import { scrollPath } from './catalog';
+import { repositoryStars, scrollPath } from './catalog';
 import type { Scroll } from './model';
 import { communityTopic, githubDiscovery, githubLogin, githubRepository, projectResults, scrollTopic,
   type CommunityRepo, type CommunitySnapshot, type ProjectIndex } from './community-model';
@@ -23,6 +23,15 @@ export function ScrollAuthor({ scroll }: { scroll: Scroll }) {
   return <>{names.join(', ')} · <a className="author-link" href={profile}>@{login}</a></>;
 }
 
+
+export function RepositoryStars({ scroll, snapshot }: { scroll: Scroll; snapshot?: CommunitySnapshot }) {
+  const count = repositoryStars(scroll, snapshot);
+  const freshness = snapshot?.generatedAt ? ` · GitHub snapshot ${snapshot.generatedAt}` : '';
+  return <a className="repository-stars" href={scroll.entry.source.repository}
+    title={`Stars belong to the source repository${freshness}`}>
+    <span aria-hidden="true">☆</span> {count === undefined ? 'Repository stars unavailable' : `${count.toLocaleString('en')} repository stars`}
+  </a>;
+}
 
 export function useCommunity() {
   const [snapshot, setSnapshot] = useState<CommunitySnapshot>();

@@ -1,10 +1,11 @@
 import type { Scroll } from './model';
+import type { CommunitySnapshot } from './community-model';
 
 export const scrollPath = (id: string) => `scroll/${id}/`;
 
 export type Facet = 'type' | 'platform' | 'difficulty' | 'category';
 export type Filters = Record<Facet, string[]> & { query: string; sort: string };
-export const defaults: Filters = { query: '', category: [], platform: [], difficulty: [], type: [], sort: 'title' };
+export const defaults: Filters = { query: '', category: [], platform: [], difficulty: [], type: [], sort: 'popular' };
 
 export function facetValues(scroll: Scroll, facet: Facet): readonly string[] {
   const { metadata } = scroll;
@@ -16,20 +17,51 @@ export function facetValues(scroll: Scroll, facet: Facet): readonly string[] {
   }
 }
 
-export function filterScrolls(scrolls: Scroll[], filters: Filters) {
+const searchText = new WeakMap<Scroll, string>();
+const alphabet = new Intl.Collator('en', { sensitivity: 'base' });
+export const catalogSorts = [
+  ['popular', 'Popular'], ['newest', 'Newest'], ['updated', 'Recently Updated'],
+  ['title', 'Alphabetical (A–Z)'], ['title-desc', 'Alphabetical (Z–A)'], ['author', 'Author'],
+] as const;
+
+export function repositoryStars(scroll: Scroll, snapshot?: CommunitySnapshot) {
+  const repository = snapshot?.repos[scroll.entry.source.repositoryId];
+  const count = repository?.stars;
+  return repository?.id === scroll.entry.source.repositoryId && Number.isSafeInteger(count) && count! >= 0 ? count! : undefined;
+}
+
+export function matchScrolls(scrolls: Scroll[], filters: Filters) {
   const tokens = filters.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return scrolls.filter(scroll => {
-    const { metadata: m, entry } = scroll;
-    const text = JSON.stringify([m, entry.owner.login, entry.id]).toLowerCase();
-    return tokens.every(token => text.includes(token)) &&
-      (['type', 'platform', 'difficulty', 'category'] as const).every(facet =>
-        !filters[facet].length || facetValues(scroll, facet).some(value => filters[facet].includes(value)));
-  }).sort((a, b) => {
-    if (filters.sort === 'author') {
-      return a.entry.owner.login.localeCompare(b.entry.owner.login) || a.metadata.title.localeCompare(b.metadata.title);
+    if (tokens.length) {
+      let text = searchText.get(scroll);
+      if (text === undefined) {
+        text = JSON.stringify([scroll.metadata, scroll.entry.owner.login, scroll.entry.id]).toLowerCase();
+        searchText.set(scroll, text);
+      }
+      if (!tokens.every(token => text.includes(token))) return false;
     }
-    const direction = filters.sort === 'title-desc' ? -1 : 1;
-    return direction * a.metadata.title.localeCompare(b.metadata.title);
+    return (['type', 'platform', 'difficulty', 'category'] as const).every(facet =>
+      !filters[facet].length || facetValues(scroll, facet).some(value => filters[facet].includes(value)));
+  });
+}
+
+export function filterScrolls(scrolls: Scroll[], filters: Filters, snapshot?: CommunitySnapshot) {
+  const matches = matchScrolls(scrolls, filters);
+  const primary = new Map(matches.map(scroll => {
+    const score = filters.sort === 'popular' ? repositoryStars(scroll, snapshot) ?? -1
+      : filters.sort === 'newest' ? Date.parse(scroll.firstPublishedAt ?? '') || -1
+      : filters.sort === 'updated' ? Date.parse(scroll.updatedAt ?? '') || -1 : 0;
+    return [scroll, score];
+  }));
+  return matches.sort((a, b) => {
+    const byTitle = alphabet.compare(a.metadata.title, b.metadata.title);
+    const byId = a.entry.id < b.entry.id ? -1 : Number(a.entry.id > b.entry.id);
+    if (filters.sort === 'author') return alphabet.compare(a.entry.owner.login, b.entry.owner.login) || byTitle || byId;
+    if (filters.sort === 'updated') {
+      return primary.get(b)! - primary.get(a)! || (b.epoch ?? 0) - (a.epoch ?? 0) || byTitle || byId;
+    }
+    return primary.get(b)! - primary.get(a)! || (filters.sort === 'title-desc' ? -byTitle : byTitle) || byId;
   });
 }
 
