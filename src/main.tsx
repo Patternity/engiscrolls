@@ -14,6 +14,7 @@ import scrollTemplate from '../specification/SCROLL.template.md?raw';
 import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
 import { AgentCatalog, AgentHome, AgentRecord } from './AgentView';
+import { AgentModeRobot } from './AgentModeRobot';
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import './style.css';
@@ -437,14 +438,7 @@ function App() {
     </div></header> : <header className="site-header"><div className="shell nav">
       <div className="brand-lockup">
         <a className="brand" href="#/"><img src={base + 'mark.svg'} alt=""/><span className="brand-wordmark">EngiScrolls</span></a>
-        <button type="button" className="mode-switch mode-easter-egg" aria-label="Agent Mode" onClick={switchMode}>
-          <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="7" width="16" height="13" rx="3"/>
-            <path d="M12 7V3M2 12v4m20-4v4M9 16h6M6.25 20v3m11.5-3v3"/>
-            <path d="M9 12h.01m5.99 0h.01" strokeWidth="2.6"/>
-          </svg>
-        </button>
+        <AgentModeRobot onActivate={switchMode}/>
       </div>
       {navigationLinks}
       {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
