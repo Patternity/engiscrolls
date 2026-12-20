@@ -55,8 +55,8 @@ test('audience isolation, shared controls, terminal filters and persistence', as
   const bounds = await page.locator('.brand-lockup').evaluate(lockup => {
     const range = document.createRange();
     const text = lockup.querySelector('.brand-wordmark')!.firstChild!;
-    range.setStart(text, 1);
-    range.setEnd(text, 3);
+    range.setStart(text, 8);
+    range.setEnd(text, 10);
     const letters = range.getBoundingClientRect();
     const icon = lockup.querySelector('svg')!.getBoundingClientRect();
     return { left: letters.left, right: letters.right, top: letters.top,
@@ -64,7 +64,7 @@ test('audience isolation, shared controls, terminal filters and persistence', as
   });
   expect(bounds.iconCenter).toBeGreaterThan(bounds.left);
   expect(bounds.iconCenter).toBeLessThan(bounds.right);
-  expect(bounds.iconBottom).toBeLessThanOrEqual(bounds.top);
+  expect(Math.abs(bounds.iconBottom - bounds.top)).toBeLessThanOrEqual(6);
   await modeEntry.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Human Mode', exact: true })).toBeFocused();

@@ -422,7 +422,7 @@ function App() {
           <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
             <rect x="4" y="7" width="16" height="13" rx="3"/>
-            <path d="M12 7V3M2 12v4m20-4v4M9 16h6"/>
+            <path d="M12 7V3M2 12v4m20-4v4M9 16h6M8 20v3m8-3v3"/>
             <path d="M9 12h.01m5.99 0h.01" strokeWidth="2.6"/>
           </svg>
         </button>

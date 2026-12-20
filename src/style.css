@@ -327,9 +327,8 @@ body { overflow-x: clip }
 .brand-lockup { position: relative; display: flex }
 .mode-easter-egg {
   position: absolute;
-  left: calc(26px + .65rem + 26px);
-  bottom: calc(50% + 9px);
-  transform: translateX(-50%);
+  right: 3px;
+  bottom: calc(50% + 4px);
   display: inline-grid;
   place-items: center;
   width: 28px;

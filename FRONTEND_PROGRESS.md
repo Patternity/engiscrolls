@@ -37,3 +37,6 @@
 ## Wordmark refinement
 - Moved the robot over “ng” in the wordmark. The home link and mode control are separate keyboard targets.
 - Verified glyph alignment and full mobile visibility. All 15 demo browser tests passed, and the Human screenshots are updated.
+
+## Robot placement refinement
+- Centered the robot above “ll”, with two feet placed close to the wordmark. Rechecked alignment, mobile visibility, keyboard access, and all 15 demo browser tests.
