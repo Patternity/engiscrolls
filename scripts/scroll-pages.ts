@@ -17,9 +17,9 @@ export async function scrollPage(template: string, scroll: Scroll) {
   const parent = pkg.archive.slice(0, -'package.zip'.length);
   const title = escape(metadata.title);
   const href = (path: string) => escape(path);
-  const content = `<main><h1>${title}</h1>
-<p>${escape(metadata.summary)}</p>
-<dl><dt>EngiScroll version</dt><dd>${escape(metadata.version)}</dd>
+  const content = `<main class="shell main"><header class="page-heading"><p class="eyebrow">EngiScroll · v${escape(metadata.version)}</p>
+<h1>${title}</h1><p class="lead">${escape(metadata.summary)}</p></header>
+<section class="panel" aria-label="Approved package"><dl><dt>EngiScroll version</dt><dd>${escape(metadata.version)}</dd>
 <dt>Approved Git revision</dt><dd><a href="${href(entry.source.repository + '/commit/' + entry.source.revision)}">${entry.source.revision}</a></dd>
 <dt>Archive SHA-256</dt><dd><code>${pkg.sha256}</code></dd>
 <dt>Skill entrypoint inside the archive</dt><dd><code>${pkg.manifest.entrypoints.skill}</code></dd></dl>
@@ -30,7 +30,7 @@ export async function scrollPage(template: string, scroll: Scroll) {
 <li><a href="agent-instructions.json">Agent instructions JSON</a></li>
 <li><a href="${href(parent + 'resolution.json')}">Approved package metadata JSON</a></li>
 <li><a href="onboarding.json">EngiScroll Onboarding metadata</a></li>
-<li><a href="${href(githubDiscovery(await scrollTopic(entry.id)))}">Discover projects for this EngiScroll on GitHub</a></li></ul></main>`;
+<li><a href="${href(githubDiscovery(await scrollTopic(entry.id)))}">Discover projects for this EngiScroll on GitHub</a></li></ul></section></main>`;
   return template.replace('<head>', '<head><base href="../../../">')
     .replace('<title>EngiScrolls</title>', () => `<title>${title} · EngiScrolls</title>`)
     .replace('<div id="root"></div>', () => `<div id="root">${content}</div>`);

@@ -42,11 +42,15 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .brand { display: inline-flex; gap: .65rem; align-items: center; color: var(--ink); text-decoration: none; font-weight: 900; font-size: 1.4375rem; letter-spacing: normal }
 .brand:hover { color: var(--ink) }
 .brand img { width: 26px; height: 26px }
-.main { min-height: 64vh; padding-block: clamp(2rem, 5vw, 4.5rem) }
+.main { min-height: 64vh; padding-bottom: clamp(2rem, 5vw, 4.5rem) }
 .eyebrow { color: var(--ink); font-size: .88rem; font-weight: 700; margin-bottom: .85rem }
 .lead { font-size: clamp(1.05rem, 2vw, 1.2rem); max-width: 42rem; margin-bottom: 1.6rem }
-.page-heading { margin-top: 1rem }
-.page-heading h1 { font-size: clamp(2.4rem, 5vw, 3.8rem) }
+.page-heading { padding-block: clamp(1.5rem, 3vw, 2.75rem); margin-bottom: clamp(1.25rem, 2.5vw, 2rem) }
+.page-heading h1 { font-size: clamp(2.4rem, 5vw, 3.8rem); font-weight: 700; overflow-wrap: anywhere }
+.page-heading > :last-child, .page-description > :last-child { margin-bottom: 0 }
+.page-heading p, .catalog-intro label { color: var(--ink) }
+.page-description .lead { line-height: 1.4; margin-bottom: .75rem }
+.page-back { margin-bottom: 1rem; font-size: .9rem }
 .hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); gap: clamp(1rem, 5vw, 4rem); align-items: center; padding-block: clamp(2rem, 4vw, 4.5rem) }
 .hero-text { padding-block: 1.2rem }
 .hero .eyebrow { font-size: .9375rem }
@@ -73,9 +77,11 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .home-guide p { margin-bottom: .6rem }
 .panel, .notice, .result { border: 1px solid var(--line); background: var(--panel); padding: clamp(1rem, 3vw, 1.6rem); margin-block: 1.2rem }
 
-.notice { padding: clamp(1.2rem, 4vw, 2.5rem); border-left-color: var(--accent) }
+.notice { padding: clamp(1.2rem, 4vw, 2.5rem); border-left: 3px solid var(--accent) }
+.notice > :last-child, .panel > :last-child { margin-bottom: 0 }
 .results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
-.result { margin: 0 }
+.result { min-width: 0; background: #fff; margin: 0; border-left: 3px solid transparent; overflow-wrap: anywhere }
+.result:hover, .result:focus-within { border-left-color: var(--accent) }
 .tags { display: flex; flex-wrap: wrap; gap: .4rem }
 .tags span { padding: .15rem .45rem; border: 1px solid var(--line); color: var(--muted); font-size: .78rem }
 .muted { color: var(--muted); font-size: .9rem }
@@ -86,6 +92,7 @@ dd { margin: 0; color: var(--muted); min-width: 0 }
 .document h2 { margin: 1.4rem 0 .6rem }
 .submit-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem }
 .form { display: grid; gap: .9rem; align-content: start }
+.project-filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: .9rem }
 .form [role=status]:empty { display: none }
 footer { background: var(--ink); color: #ddd; font-size: .88rem }
 footer a { color: #fff }
@@ -100,16 +107,19 @@ footer a { color: #fff }
   .hero-text { padding-block: 0 }
   .blueprint { max-width: 100%; width: min(560px, 100%) }
   .home-guide, .submit-layout { grid-template-columns: 1fr }
+  .project-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 
 }
 @media (max-width: 520px) {
-  .results { grid-template-columns: 1fr }
+  .results, .project-filters { grid-template-columns: minmax(0, 1fr) }
   dl { display: block }
   dd { margin-bottom: .7rem }
 }
 
 .package-nav { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: 1.4rem }
-.package-nav button[aria-pressed=true] { border-color: var(--accent); color: var(--accent) }
+.package-nav button[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: #fff }
+.package-document { background: #fff }
+.package-document .document { margin-block: .5rem }
 .package-image { display: block; max-width: 100%; height: auto; margin-block: 1rem; border: 1px solid var(--line) }
 .package-document table { border-collapse: collapse; width: 100% }
 .package-document th, .package-document td { border: 1px solid var(--line); padding: .5rem; text-align: left }
@@ -127,9 +137,8 @@ footer a { color: #fff }
 
 #root { display: flex; flex-direction: column; min-height: 100vh }
 .main { flex: 1 }
-.main-featured { padding-top: 0 }
-.hero, .catalog-intro { position: relative; isolation: isolate }
-.hero::before, .catalog-intro::before {
+.hero, .catalog-intro, .page-heading { position: relative; isolation: isolate }
+.hero::before, .catalog-intro::before, .page-heading::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -146,19 +155,21 @@ footer a { color: #fff }
 .top-right { top: 0; right: 0; border-width: 3px 3px 0 0 }
 .bottom-left { bottom: 0; left: 0; border-width: 0 0 3px 3px }
 .bottom-right { bottom: 0; right: 0; border-width: 0 3px 3px 0 }
-.catalog-intro { padding-block: 1.8rem 2.4rem }
+.catalog-intro { padding-bottom: clamp(1.5rem, 3vw, 2.4rem) }
+.catalog-intro .page-heading { padding-bottom: 0; margin-bottom: 0 }
+.catalog-intro .page-heading::before { content: none }
 .catalog-title, .catalog-search, .catalog-summary { display: flex; justify-content: space-between; align-items: end; gap: 1rem }
-.catalog-title p { max-width: 17rem; color: var(--ink) }
+.catalog-title > p { max-width: 17rem; margin-bottom: 0; color: var(--ink) }
+.catalog-search { margin-top: 1rem }
 .catalog-search > :first-child { flex: 1 }
 .catalog-layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: 2rem; padding-top: 1.7rem }
-.catalog-layout .filters { display: grid; align-content: start; gap: .9rem }
+.catalog-layout .filters { display: grid; align-self: start; gap: .9rem; background: var(--panel); padding: 1rem }
 .catalog-summary { align-items: center; margin-bottom: .75rem }
 .catalog-summary p { margin: 0 }
 .catalog-summary button { margin-left: auto }
 .catalog-results { grid-template-columns: 1fr }
-.catalog-results .result { min-width: 0; background: #fff; border: 0; border-left: 3px solid transparent }
-.catalog-results .result:hover, .catalog-results .result:focus-within { border-left-color: var(--accent) }
-.catalog-results .copy { float: right; margin: 0 0 .5rem 1rem }
+.catalog-card-heading { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 0 1rem; margin-bottom: .65rem }
+.catalog-card-heading h2 { margin-bottom: 0 }
 .catalog-results .eyebrow { display: table; background: var(--blue); padding: .14rem .45rem }
 .tags .category { background: var(--lime); color: var(--ink); border-color: transparent }
 .tags .platform { border-color: var(--ink) }
@@ -171,7 +182,7 @@ footer a { color: #fff }
 }
 @media (max-width: 520px) {
   .catalog-title, .catalog-search { display: grid }
-  .catalog-results .copy { float: none; margin: 0 0 .75rem }
+  .catalog-card-heading { flex-direction: column; gap: .65rem }
 }
 
 body { overflow-x: clip }
