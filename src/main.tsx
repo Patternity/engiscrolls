@@ -1,9 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import Markdown from 'react-markdown';
-import { AuthorProfile, CommunityProjects, ScrollAuthor, ScrollCommunity, useCommunity } from './Community';
+import { AuthorProfile, CommunityProjects, RepositoryStars, ScrollAuthor, ScrollCommunity, useCommunity } from './Community';
 import type { CommunitySnapshot } from './community-model';
-import { defaults, download, facetValues, filterScrolls, safeLink, scrollPath, type Facet } from './catalog';
+import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet } from './catalog';
 import type { SourceInput } from './submit';
 import { agentPrompt } from './resolution';
 import { catalogForMode } from './agent-catalog';
@@ -64,12 +64,12 @@ function Home() {
 }
 
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
-function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void }) {
+function CatalogPage({ state, retry, community }: { state: CatalogState; retry: () => void; community?: CommunitySnapshot }) {
   const grid = useEngineeringGrid();
   const [filters, setFilters] = useState(defaults);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const items = state.status === 'ready' ? state.data.scrolls : [];
-  const visible = filterScrolls(items, filters);
+  const visible = filterScrolls(items, filters, community);
   const groups: { key: Facet; label: string; options: string[] }[] = [
     { key: 'type', label: 'EngiScroll type', options: ['Implementation', 'Hardware integration', 'Troubleshooting', 'Research', 'Investigation', 'Configuration', 'Software integration', 'Auditing'] },
     { key: 'platform', label: 'Platform', options: items.flatMap(item => facetValues(item, 'platform')) },
@@ -91,14 +91,14 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
       </div>
       <div className="catalog-search">
         <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-        <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}><option value="title">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="author">Author</option></select></label>
+        <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
     </section>
     <div className="catalog-layout">
       <aside className="filters" aria-label="Catalog filters">
         {groups.map(({ key, label, options }) => {
           const values = [...new Set(options)];
-          const matches = filterScrolls(items, { ...filters, [key]: [] });
+          const matches = matchScrolls(items, { ...filters, [key]: [] });
           const counts = new Map<string, number>();
           const totals = new Map<string, number>();
           for (const item of items) {
@@ -145,7 +145,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
         </div>
         {scroll.package && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
       </div>
-      <p>{scroll.metadata.summary}</p><p className="muted catalog-author"><ScrollAuthor scroll={scroll}/></p>
+      <p>{scroll.metadata.summary}</p><p className="muted catalog-author"><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p>
       <div className="tags">
         {scroll.metadata.categories.map(tag => <span className="category" key={tag}>{tag}</span>)}
         {scroll.metadata.tags?.map(tag => <span key={tag}>{tag}</span>)}
@@ -174,7 +174,7 @@ function Detail({ state, id, community }: { state: CatalogState; id: string; com
   const social = <ScrollCommunity scroll={scroll} scrolls={state.data.scrolls} snapshot={community}/>;
   if (entry.schemaVersion === 2) return <>
     <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
-      description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/></p></>}>{m.title}</PageHeading>
+      description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>
     <Suspense fallback={<p role="status">Loading package…</p>}>
       {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll}/> : <p role="alert">Package unavailable.</p>}
     </Suspense>
@@ -192,7 +192,7 @@ function Detail({ state, id, community }: { state: CatalogState; id: string; com
   return <>
     <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
       description={<><p className="lead">{m.description || m.summary}</p>
-        <p><ScrollAuthor scroll={scroll}/></p></>}>{m.title}</PageHeading>
+        <p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>
     <div className="actions">
       <Copy label="Copy EngiScroll" value={scroll.markdown}/>
       <button className="button" onClick={() => download(m.id + '.md', scroll.markdown)}>Download EngiScroll</button>
@@ -358,7 +358,7 @@ function App() {
       {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
     </div></header>
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
-      {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
+      {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} community={community} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
         route.startsWith('/scroll/') ? <Detail state={state} id={route.slice('/scroll/'.length)} community={community}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :

@@ -321,3 +321,5 @@ body { overflow-x: clip }
 @media (max-width: 760px) {
   .author-layout { grid-template-columns: minmax(0, 1fr); gap: 0 }
 }
+
+.repository-stars { display: inline-block; margin-inline-start: .65rem; font-size: .875rem; font-weight: 500; color: var(--muted) }

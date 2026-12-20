@@ -50,12 +50,27 @@ export interface Scroll {
   approvalType?: 'independent' | 'maintainer-self' | 'agent-policy';
   validation?: { automated: boolean; humanReviewed: boolean; independentlyVerified: boolean };
   epoch?: number;
+  firstPublishedAt?: string;
+  updatedAt?: string;
   package?: Distribution;
+}
+
+export interface ScrollRevision {
+  id: string;
+  revision: string;
+  release: string;
+  audience: 'general' | 'agent-only';
+  epoch?: number;
+  publishedAt?: string;
+  archive: string;
+  sha256: string;
+  source: string;
 }
 
 export interface Catalog {
   schemaVersion: 1;
   scrolls: Scroll[];
+  history?: ScrollRevision[];
 }
 
 export const registry = 'https://github.com/Patternity/engiscrolls';
