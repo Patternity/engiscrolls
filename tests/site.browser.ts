@@ -90,6 +90,7 @@ test('approved detail via isolated fixture, search, filters, sorting, exact copy
   await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [{ ...scroll, markdown: content }, another] } }));
   await page.goto('./#/catalog');
   await expect(page.getByRole('link', { name: 'Another fixture' })).toBeVisible();
+  await expect(page.locator('.result').first().getByRole('link', { name: /Fixture Author/ })).toHaveAttribute('href', '#/authors/123');
   await page.getByLabel('Sort').selectOption('title-desc');
   await expect(page.locator('.result h2').first()).toHaveText('Demo Fixture');
   await page.getByRole('checkbox', { name: 'Linux' }).check();
@@ -278,7 +279,11 @@ test('community discovery, stale data and stable numeric author profiles', async
   } }));
   await page.goto('./#/community');
   await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'builder/example' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'builder/example', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'builder', exact: true }).click();
+  await expect(page).toHaveURL(/#\/authors\/456$/);
+  await expect(page.getByRole('link', { name: 'builder/example' })).toHaveAttribute('href', 'https://github.com/builder/example');
+  await page.goBack();
   await expect(page.getByText('GitHub results are incomplete.', { exact: false })).toBeVisible();
   await expect(page.getByText('Stale snapshot from', { exact: false })).toBeVisible();
   await page.getByRole('searchbox').fill('unrelated');
@@ -289,9 +294,11 @@ test('community discovery, stale data and stable numeric author profiles', async
   await expect(page.getByRole('link', { name: 'Discussions', exact: true })).toHaveAttribute('href', 'https://github.com/public-author/demo/discussions');
   await expect(page.getByText('Source repository metrics · 100 stars · 2 forks')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Report a Problem' })).toHaveAttribute('href', /github\.com\/public-author\/demo\/issues\/new\?body=/);
-  await page.getByRole('link', { name: 'Author profile · @public-author' }).click();
+  await expect(page.getByRole('link', { name: 'Author profile · @public-author' })).toHaveAttribute('href', '#/authors/123');
+  await page.getByRole('link', { name: /Fixture Author/ }).click();
   await expect(page).toHaveURL(/#\/authors\/123$/);
   await expect(page.getByRole('heading', { name: 'Public Author' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'public-author/demo' })).toHaveAttribute('href', 'https://github.com/public-author/demo');
   await expect(page.getByRole('link', { name: scroll.metadata.title, exact: true })).toBeVisible();
 });
 
@@ -304,7 +311,8 @@ test('public community surfaces link to GitHub without inventing results', async
   await expect(page.getByRole('link', { name: 'Discover projects for this EngiScroll on GitHub' })).toHaveAttribute('href', /topic%3Aengiscroll-249921293-engineering-scroll-authoring/);
   await expect(page.getByRole('link', { name: 'Star on GitHub' })).toHaveAttribute('href', 'https://github.com/Patternity/engineering-scroll-authoring');
   await expect(page.getByRole('link', { name: 'Report a Problem' })).toHaveAttribute('href', /github\.com\/Patternity\/engineering-scroll-authoring\/issues\/new\?body=/);
-  await page.getByRole('link', { name: /Author profile/ }).click();
+  await expect(page.getByRole('link', { name: /Author profile/ })).toHaveAttribute('href', '#/authors/249921293');
+  await page.locator('.page-heading').getByRole('link', { name: 'Patternity', exact: true }).click();
   await expect(page).toHaveURL(/#\/authors\/249921293$/);
   await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
 });

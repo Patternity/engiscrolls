@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import Markdown from 'react-markdown';
-import { AuthorProfile, CommunityProjects, ScrollCommunity, useCommunity } from './Community';
+import { AuthorProfile, CommunityProjects, ScrollAuthor, ScrollCommunity, useCommunity } from './Community';
 import type { CommunitySnapshot } from './community-model';
 import { defaults, download, facetValues, filterScrolls, safeLink, scrollPath, type Facet } from './catalog';
 import type { SourceInput } from './submit';
@@ -144,7 +144,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
         </div>
         {scroll.package && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
       </div>
-      <p>{scroll.metadata.summary}</p><p className="muted catalog-author">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
+      <p>{scroll.metadata.summary}</p><p className="muted catalog-author"><ScrollAuthor scroll={scroll}/></p>
       <div className="tags">
         {scroll.metadata.categories.map(tag => <span className="category" key={tag}>{tag}</span>)}
         {scroll.metadata.tags?.map(tag => <span key={tag}>{tag}</span>)}
@@ -173,7 +173,7 @@ function Detail({ state, id, community }: { state: CatalogState; id: string; com
   const social = <ScrollCommunity scroll={scroll} scrolls={state.data.scrolls} snapshot={community}/>;
   if (entry.schemaVersion === 2) return <>
     <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
-      description={<><p className="lead">{m.summary}</p><p>{m.authors.join(', ')}</p></>}>{m.title}</PageHeading>
+      description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/></p></>}>{m.title}</PageHeading>
     <Suspense fallback={<p role="status">Loading package…</p>}>
       {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll}/> : <p role="alert">Package unavailable.</p>}
     </Suspense>
@@ -191,7 +191,7 @@ function Detail({ state, id, community }: { state: CatalogState; id: string; com
   return <>
     <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
       description={<><p className="lead">{m.description || m.summary}</p>
-        <p>{m.authors.join(', ')} · <a href={'https://github.com/' + entry.owner.login}>@{entry.owner.login}</a></p></>}>{m.title}</PageHeading>
+        <p><ScrollAuthor scroll={scroll}/></p></>}>{m.title}</PageHeading>
     <div className="actions">
       <Copy label="Copy EngiScroll" value={scroll.markdown}/>
       <button className="button" onClick={() => download(m.id + '.md', scroll.markdown)}>Download EngiScroll</button>

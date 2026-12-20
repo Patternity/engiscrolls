@@ -10,6 +10,20 @@ const unavailable: ProjectIndex = { status: 'unavailable', projects: [] };
 const authorPath = (id: number) => '#/authors/' + id;
 const href = (scroll: Scroll) => scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id;
 
+export function ScrollAuthor({ scroll }: { scroll: Scroll }) {
+  const { entry, metadata } = scroll;
+  const profile = authorPath(entry.owner.githubId);
+  const names = metadata.authors;
+  const login = entry.owner.login;
+  if (names.length === 1) {
+    return <a className="author-link" href={profile}>{names[0]}
+      {names[0].toLowerCase() !== login.toLowerCase() && <span className="author-handle"> · @{login}</span>}
+    </a>;
+  }
+  return <>{names.join(', ')} · <a className="author-link" href={profile}>@{login}</a></>;
+}
+
+
 export function useCommunity() {
   const [snapshot, setSnapshot] = useState<CommunitySnapshot>();
   useEffect(() => {
@@ -42,7 +56,7 @@ function ProjectCards({ projects, scrolls, topics }: {
     return <article className="result" key={project.id}>
       <h3><a href={'https://github.com/' + project.name}>{project.name}</a></h3>
       {project.description && <p>{project.description}</p>}
-      <p className="muted"><a href={'https://github.com/' + owner}>{owner}</a> · {project.language || 'Language unavailable'} ·
+      <p className="muted"><a href={Number.isSafeInteger(project.ownerId) && project.ownerId > 0 ? authorPath(project.ownerId) : 'https://github.com/' + owner}>{owner}</a> · {project.language || 'Language unavailable'} ·
         {' '}{project.stars ?? "—"} stars · {project.forks ?? "—"} forks · {project.license || 'License unavailable'}</p>
       {project.updated && <p className="muted">Updated <time dateTime={project.updated}>{new Date(project.updated).toLocaleDateString()}</time></p>}
       {associated.length > 0 && <p>Attributed EngiScrolls {associated.map((scroll, index) =>
@@ -99,17 +113,46 @@ export function CommunityProjects({ snapshot, scrolls }: { snapshot?: CommunityS
 export function AuthorProfile({ id, snapshot, scrolls }: { id: string; snapshot?: CommunitySnapshot; scrolls: Scroll[] }) {
   const publications = scrolls.filter(scroll => String(scroll.entry.owner.githubId) === id);
   const author = snapshot?.authors[id];
-  const login = author?.login ?? publications[0]?.entry.owner.login;
+  const projects = [
+    ...(snapshot?.projects.projects ?? []),
+    ...Object.values(snapshot?.byScroll ?? {}).flatMap(index => index.projects),
+  ].filter(project => String(project.ownerId) === id && githubRepository.test(project.name));
+  const login = author?.login ?? projects[0]?.name.split('/')[0] ?? publications[0]?.entry.owner.login;
   if (!login || !githubLogin.test(login)) return <div className="notice"><h1>Author profile unavailable</h1><a href="#/catalog">Back to catalog</a></div>;
+  const repositories = new Map(projects.map(project => [project.id, 'https://github.com/' + project.name]));
+  for (const { entry } of publications) {
+    const source = snapshot?.repos[entry.source.repositoryId];
+    const currentName = source?.name;
+    repositories.set(entry.source.repositoryId, currentName && githubRepository.test(currentName)
+      ? 'https://github.com/' + currentName : entry.source.repository);
+  }
   return <>
-    <PageHeading label={author?.kind === 'Organization' ? 'Organization' : 'Author'}
-      description={<>{author?.bio && <p className="lead">{author.bio}</p>}
-        <a className="button" href={'https://github.com/' + login}>@{login} on GitHub ↗</a></>}>{author?.name || login}</PageHeading>
-    {author && <p>{author.publicRepos ?? "—"} public GitHub repositories · {author.followers ?? "—"} GitHub followers</p>}
-    <Freshness snapshot={snapshot}/>
-    <section className="panel"><h2>Published EngiScrolls</h2><ul>
-      {publications.map(scroll => <li key={scroll.entry.id}><a href={href(scroll)}>{scroll.metadata.title}</a></li>)}
-    </ul></section>
+    <PageHeading label={author?.kind === 'Organization' ? 'About the organization' : 'About the author'}
+      description={<><p className="author-handle">@{login}</p>{author?.bio && <p className="lead">{author.bio}</p>}</>}
+    >{author?.name || login}</PageHeading>
+    <div className="author-layout">
+      <section className="panel author-publications">
+        <h2>Published EngiScrolls</h2>
+        {publications.length ? <ul className="author-scrolls">
+          {publications.map(scroll => <li key={scroll.entry.id}>
+            <p className="muted">{scroll.metadata.type} · v{scroll.metadata.version}</p>
+            <h3><a href={href(scroll)}>{scroll.metadata.title}</a></h3>
+            <p>{scroll.metadata.summary}</p>
+          </li>)}
+        </ul> : <p>No EngiScrolls published under this account.</p>}
+      </section>
+      <section className="panel author-repositories">
+        <h2>GitHub</h2>
+        <a className="button" href={'https://github.com/' + login}>@{login} on GitHub ↗</a>
+        {author && <p className="muted">{author.publicRepos ?? "—"} public repositories · {author.followers ?? "—"} followers</p>}
+        {repositories.size > 0 && <><h3>Source and community repositories</h3><ul>
+          {[...repositories].map(([repositoryId, url]) => <li key={repositoryId}>
+            <a href={url}>{url.slice('https://github.com/'.length)} ↗</a>
+          </li>)}
+        </ul></>}
+        <Freshness snapshot={snapshot}/>
+      </section>
+    </div>
   </>;
 }
 
