@@ -78,7 +78,12 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
   await page.route('https://api.github.com/repos/example/demo', route => route.fulfill({
     json: { id: 456, full_name: 'example/demo', private: false, owner: { id: 123, login: 'example' } },
   }));
-  await page.goto('./#/submit');
+  await page.goto('./#/catalog');
+  const submitLink = page.getByRole('banner').getByRole('link', { name: 'Submit', exact: true });
+  await expect(submitLink).toHaveAttribute('href', '#/submit');
+  await submitLink.click();
+  await expect(page.getByRole('heading', { name: 'Submit an EngiScroll' })).toBeVisible();
+  await expect(submitLink).toHaveCount(0);
   await page.getByLabel('GitHub repository').fill('https://github.com/example/demo');
   await page.getByLabel('Source commit SHA').fill(revision);
   await page.getByLabel('Proposed identifier slug').fill('demo');
