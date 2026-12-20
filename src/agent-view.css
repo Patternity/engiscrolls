@@ -1,0 +1,76 @@
+.agent-mode {
+  --bg: #0b1014;
+  --panel: #10191d;
+  --ink: #a2f6c6;
+  --muted: #91b4a1;
+  --accent: #69e6a6;
+  --line: #294339;
+  --sans: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.55 var(--sans);
+}
+.agent-mode .shell { max-width: 1280px }
+.agent-mode .main { padding-block: 2rem 3rem }
+.agent-mode a:hover { color: #e5fff0 }
+.agent-mode :focus-visible { outline-color: #9ff8c4 }
+.agent-mode .terminal-header, .agent-mode .terminal-footer { border-block: 1px solid var(--line); background: #10191d }
+.terminal-header .shell, .terminal-footer .shell { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.4rem; padding-block: .85rem }
+.terminal-header nav { display: flex; flex-wrap: wrap; gap: .5rem 1rem }
+.terminal-header nav a { color: var(--muted); text-decoration: none }
+.terminal-header nav a[aria-current] { color: var(--ink); text-decoration: underline }
+.terminal-brand { font-weight: 700; text-decoration: none }
+.terminal-header .mode-switch { margin-left: auto }
+.agent-mode .terminal-footer .shell { justify-content: space-between }
+.terminal-kicker, .terminal-secondary { color: var(--muted); font-size: .82rem; letter-spacing: .06em; text-transform: uppercase }
+.agent-mode h1 { font-size: clamp(2rem, 5vw, 3.6rem); letter-spacing: -.055em; line-height: 1.1; text-wrap: initial; overflow-wrap: anywhere }
+.agent-mode h2 { font-size: 1rem; letter-spacing: 0 }
+.agent-mode .button { border: 1px solid #47705b; padding: .35rem .7rem; font-size: .85rem; min-height: 36px }
+.agent-mode .button:hover { background: #1d362b; color: var(--ink) }
+.agent-mode .button.primary { background: var(--accent); color: #071811 }
+.agent-mode input:not([type=checkbox]), .agent-mode select, .agent-mode pre, .agent-mode .result,
+.agent-mode .package-document { background: #111d22; color: var(--ink); border: 1px solid var(--line) }
+.agent-mode .page-heading::before, .agent-mode .page-heading::after { content: none }
+.agent-mode .page-heading { padding-block: .5rem 1rem; border-bottom: 1px solid var(--line) }
+.agent-mode .package-nav button[aria-pressed=true] { color: #071811; background: var(--accent) }
+.agent-mode .repository-stars { margin-inline-start: 0 }
+.agent-mode .hljs-keyword, .agent-mode .hljs-string, .agent-mode .hljs-number { color: #a2f6c6 }
+.agent-mode .hljs-comment, .agent-mode .hljs-literal { color: var(--muted) }
+.terminal-welcome { min-height: 55vh; display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: 2rem; padding: clamp(1rem, 5vw, 4rem); border: 1px solid var(--line) }
+.terminal-welcome pre { padding: .75rem; align-self: center; color: var(--accent); font-size: clamp(1rem, 3vw, 2.25rem); margin: 0; line-height: 1 }
+.terminal-cursor { color: var(--accent); animation: terminal-pulse 1.5s steps(2) 3 }
+@keyframes terminal-pulse { 50% { opacity: .35 } }
+.terminal-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, 15rem); gap: .75rem; padding: .75rem; border: 1px solid var(--line) }
+.terminal-browser { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr); border: 1px solid var(--line); margin-top: 1rem }
+.terminal-facets { padding: .85rem; border-right: 1px solid var(--line); background: var(--panel) }
+.terminal-facets fieldset { border: 0; padding: 0; margin: 0 0 1.2rem; min-width: 0 }
+.terminal-facets legend { font-weight: 700; margin-bottom: .45rem }
+.terminal-facets label { display: flex; align-items: center; font-weight: 400; gap: .45rem; padding: .35rem 0 }
+.terminal-facets label small { margin-left: auto; color: var(--muted) }
+.terminal-facets input { width: auto; min-height: auto; accent-color: var(--accent) }
+.terminal-results { min-width: 0 }
+.terminal-list-head, .terminal-status { background: var(--panel); padding: .55rem .85rem; color: var(--muted); font-size: .8rem; display: flex; justify-content: space-between; gap: .75rem; flex-wrap: wrap }
+.terminal-results > p, .terminal-empty { padding: .85rem }
+.terminal-entries { padding: 0; margin: 0; list-style: none }
+.terminal-entries li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, auto); gap: .75rem; padding: .8rem; border-bottom: 1px solid var(--line) }
+.terminal-entries li:focus-within, .terminal-entries li:hover { background: #14251e }
+.terminal-entries h2, .terminal-entries p { margin: 0 0 .35rem }
+.terminal-entries p, .terminal-repo, .terminal-meta { font-size: .82rem }
+.terminal-meta { display: flex; flex-wrap: wrap; gap: .5rem; color: var(--muted) }
+.terminal-meta span { border: 1px solid var(--line); padding: 0 .3em }
+.terminal-repo { display: grid; align-content: start; text-align: right }
+.terminal-record { border: 1px solid var(--line); background: var(--panel); padding: clamp(1rem, 3vw, 2rem); margin-bottom: 1.25rem }
+.terminal-record .terminal-kicker { margin-top: 1rem }
+.terminal-record dl { border-block: 1px solid var(--line); padding-block: .7rem; overflow-wrap: anywhere }
+.terminal-trust { padding: .65rem .8rem; border-left: 2px solid var(--accent); margin: 1rem 0; color: var(--muted) }
+.terminal-history, .terminal-history li { overflow-wrap: anywhere; margin-block: .5rem }
+@media (max-width: 700px) {
+  .terminal-browser, .terminal-welcome { grid-template-columns: minmax(0, 1fr) }
+  .terminal-facets { border-right: 0; border-bottom: 1px solid var(--line) }
+  .terminal-welcome pre { width: fit-content }
+  .terminal-entries li { grid-template-columns: 1fr }
+  .terminal-repo { text-align: left }
+}
+@media (max-width: 420px) { .terminal-toolbar { grid-template-columns: 1fr } }
+@media (prefers-reduced-motion: reduce) { .terminal-cursor { animation: none } }

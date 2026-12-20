@@ -11,7 +11,7 @@ test('repository popularity is global, deterministic and distinguishes zero from
     firstPublishedAt: `2026-01-0${index + 1}T00:00:00Z`,
     updatedAt: `2026-01-0${5 - index}T00:00:00Z`,
     metadata: { ...scroll.metadata, title },
-    entry: { ...scroll.entry, id: '123/' + index, source: { ...scroll.entry.source, repositoryId: index + 10 } },
+    entry: { schemaVersion: 1 as const, id: '123/' + index, owner: scroll.entry.owner, source: { repository: scroll.entry.source.repository, revision: scroll.entry.source.revision, repositoryId: index + 10, metadataPath: 'scroll.json', contentPath: 'SCROLL.md' } },
   }));
   const snapshot = { repos: { 10: { id: 10, stars: 4 }, 11: { id: 11, stars: 4 },
     12: { id: 12, stars: 8 }, 13: { id: 13, stars: 0 } } } as unknown as CommunitySnapshot;

@@ -323,3 +323,12 @@ body { overflow-x: clip }
 }
 
 .repository-stars { display: inline-block; margin-inline-start: .65rem; font-size: .875rem; font-weight: 500; color: var(--muted) }
+
+.site-header .mode-switch { font-size: .8125rem; min-height: 36px }
+.site-header .nav:not(:has(.nav-submit)) .mode-switch { margin-left: auto }
+@media (min-width: 761px) and (max-width: 1080px) {
+  .site-header .nav { gap: .85rem }
+  .site-header .nav nav { gap: .65rem }
+}
+
+.catalog-more { margin-top: 1rem }

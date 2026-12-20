@@ -1,18 +1,19 @@
 import { createRoot } from 'react-dom/client';
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type Dispatch, type SetStateAction } from 'react';
 import Markdown from 'react-markdown';
 import { AuthorProfile, CommunityProjects, RepositoryStars, ScrollAuthor, ScrollCommunity, useCommunity } from './Community';
 import type { CommunitySnapshot } from './community-model';
-import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet } from './catalog';
+import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { agentPrompt } from './resolution';
 import { catalogForMode } from './agent-catalog';
-import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
+import { initialCategories, registry, type Catalog, type Entry, type Scroll, type ScrollRevision } from './model';
 import spec from '../specification/README.md?raw';
 import packageSpec from '../specification/v2/README.md?raw';
 import scrollTemplate from '../specification/SCROLL.template.md?raw';
 import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
+import { AgentCatalog, AgentHome, AgentRecord } from './AgentView';
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import './style.css';
@@ -64,10 +65,13 @@ function Home() {
 }
 
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
-function CatalogPage({ state, retry, community }: { state: CatalogState; retry: () => void; community?: CommunitySnapshot }) {
+function CatalogPage({ state, retry, community, filters, setFilters }: {
+  state: CatalogState; retry: () => void; community?: CommunitySnapshot;
+  filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
+}) {
   const grid = useEngineeringGrid();
-  const [filters, setFilters] = useState(defaults);
   const [expanded, setExpanded] = useState<Facet[]>([]);
+  const [resultLimit, setResultLimit] = useState(60);
   const items = state.status === 'ready' ? state.data.scrolls : [];
   const visible = filterScrolls(items, filters, community);
   const groups: { key: Facet; label: string; options: string[] }[] = [
@@ -137,7 +141,7 @@ function CatalogPage({ state, retry, community }: { state: CatalogState; retry: 
     {state.status === 'loading' && <p role="status">Loading catalog…</p>}
     {state.status === 'error' && <div className="notice" role="alert"><p>The catalog could not be loaded.</p><button className="button" onClick={retry}>Try again</button></div>}
     {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching EngiScrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first EngiScroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit an EngiScroll →</a>}</section>}
-    <div className="results catalog-results">{visible.map(scroll => <article key={scroll.entry.id} className="result">
+    <div className="results catalog-results">{visible.slice(0, resultLimit).map(scroll => <article key={scroll.entry.id} className="result">
       <div className="catalog-card-heading">
         <div>
           <p className="eyebrow">{scroll.metadata.type} · v{scroll.metadata.version}</p>
@@ -154,6 +158,7 @@ function CatalogPage({ state, retry, community }: { state: CatalogState; retry: 
       </div>
       <p className="muted catalog-status">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
     </article>)}</div>
+    {visible.length > resultLimit && <button className="button catalog-more" onClick={() => setResultLimit(limit => limit + 60)}>Show more results</button>}
       </section>
     </div>
   </>;
@@ -166,17 +171,26 @@ function Document({ children, revisionRoot }: { children: string; revisionRoot?:
   }}>{children}</Markdown></div>;
 }
 
-function Detail({ state, id, community }: { state: CatalogState; id: string; community?: CommunitySnapshot }) {
+function Detail({ state, id, community, agent, restricted, switchMode }: {
+  state: CatalogState; id: string; community?: CommunitySnapshot; agent: boolean; restricted: boolean; switchMode: () => void;
+}) {
   if (state.status !== 'ready') return <div className="notice" role="status">{state.status === 'loading' ? 'Loading scroll…' : 'The catalog could not be loaded.'} <a href="#/catalog">Back to catalog</a></div>;
   const scroll = state.data.scrolls.find(item => item.entry.id === id);
+  if (!scroll && restricted) return <>
+    <PageHeading label="Discovery">Agent Only EngiScroll</PageHeading>
+    <div className="notice"><p>Open this publication in Agent Mode.</p>
+      <button className="button primary" onClick={switchMode}>Switch to Agent Mode</button></div>
+  </>;
   if (!scroll) return <div className="notice"><h1>EngiScroll not found</h1><p>This identifier has no published revision in the catalog.</p><a href="#/catalog">Back to catalog</a></div>;
   const { entry, metadata: m } = scroll;
+  const history: ScrollRevision[] = state.data.history?.filter(item => item.id === entry.id) ?? [];
+  const terminalRecord = agent && <AgentRecord scroll={scroll} history={history} community={community}/>;
   const social = <ScrollCommunity scroll={scroll} scrolls={state.data.scrolls} snapshot={community}/>;
   if (entry.schemaVersion === 2) return <>
-    <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
-      description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>
+    {terminalRecord || <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
+      description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>}
     <Suspense fallback={<p role="status">Loading package…</p>}>
-      {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll}/> : <p role="alert">Package unavailable.</p>}
+      {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll} agent={agent}/> : <p role="alert">Package unavailable.</p>}
     </Suspense>
     {social}
   </>;
@@ -190,9 +204,9 @@ function Detail({ state, id, community }: { state: CatalogState; id: string; com
     ['Known limitations', m.limitations], ['Author validation claims', m.validationClaims],
   ];
   return <>
-    <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
+    {terminalRecord || <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
       description={<><p className="lead">{m.description || m.summary}</p>
-        <p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>
+        <p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>}
     <div className="actions">
       <Copy label="Copy EngiScroll" value={scroll.markdown}/>
       <button className="button" onClick={() => download(m.id + '.md', scroll.markdown)}>Download EngiScroll</button>
@@ -304,7 +318,40 @@ function App() {
   const [attempt, setAttempt] = useState(0);
   const main = useRef<HTMLElement>(null);
   const community = useCommunity();
-  const scrolls = state.status === 'ready' ? state.data.scrolls : [];
+  const [mode, setMode] = useState<'human' | 'agent'>(() => {
+    try { return localStorage.getItem('engiscrolls-mode') === 'agent' ? 'agent' : 'human'; }
+    catch { return 'human'; }
+  });
+  const [filters, setFilters] = useState(defaults);
+  const [agentOnly, setAgentOnly] = useState(false);
+  const agent = mode === 'agent';
+  const visibleState = useMemo<CatalogState>(() => {
+    if (state.status !== 'ready') return state;
+    const data = catalogForMode(state.data, mode);
+    return { status: 'ready', data: agent ? data : { ...data, history: data.history?.filter(item => item.audience === 'general') } };
+  }, [state, mode, agent]);
+  const scrolls = visibleState.status === 'ready' ? visibleState.data.scrolls : [];
+  const agentRows = useMemo(() => agent && visibleState.status === 'ready'
+    ? catalogForMode(visibleState.data, 'agent', agentOnly).scrolls : [], [agent, agentOnly, visibleState]);
+  useLayoutEffect(() => { document.getElementById('root')?.classList.toggle('agent-mode', agent); }, [agent]);
+  function switchMode() {
+    const next = agent ? 'human' : 'agent';
+    setMode(next);
+    if (next === 'human') {
+      setAgentOnly(false);
+      if (state.status === 'ready') {
+        const human = catalogForMode(state.data, 'human').scrolls;
+        const categories = new Set([...initialCategories, ...human.flatMap(item => facetValues(item, 'category'))]);
+        setFilters(previous => ({ ...previous, category: previous.category.filter(value => categories.has(value)) }));
+      }
+    }
+    try { localStorage.setItem('engiscrolls-mode', next); } catch { /* Storage is optional. */ }
+  }
+  function retryCatalog() { setState({ status: 'loading' }); setAttempt(value => value + 1); }
+  const routeId = route.startsWith('/scroll/') ? route.slice('/scroll/'.length) : '';
+  const restricted = !agent && state.status === 'ready' && state.data.scrolls.some(item =>
+    item.entry.id === routeId && item.metadata.audience === 'agent-only');
+  const navigationLinks = <nav aria-label="Main navigation">{routes.map(([path, label]) => <a key={path} href={'#' + path} aria-current={route === path || (path === '/catalog' && route.startsWith('/scroll/')) || (path === '/community' && route.startsWith('/authors/')) ? 'page' : undefined}>{label}</a>)}</nav>;
   const firstNavigation = useRef(navigation);
   useEffect(() => {
     const restoration = window.history.scrollRestoration;
@@ -346,27 +393,37 @@ function App() {
       if (!response.ok) throw new Error('Catalog request failed');
       const data: Catalog = await response.json();
       if (data.schemaVersion !== 1 || !Array.isArray(data.scrolls)) throw new Error('Invalid catalog');
-      setState({ status: 'ready', data: catalogForMode(data, 'human') });
+      setState({ status: 'ready', data });
     }).catch(() => { if (!controller.signal.aborted) setState({ status: 'error' }); });
     return () => controller.abort();
   }, [attempt]);
   return <>
     <a className="skip" href="#main-content" onClick={event => { event.preventDefault(); main.current?.focus(); }}>Skip to content</a>
-    <header className="site-header"><div className="shell nav">
+    {agent ? <header className="terminal-header"><div className="shell">
+      <a className="terminal-brand" href="#/"><span aria-hidden="true">⌘ </span>EngiScrolls</a>
+      {navigationLinks}
+      {route !== '/submit' && <a href="#/submit">Submit ↗</a>}
+      <button className="button mode-switch" onClick={switchMode}>Human Mode</button>
+    </div></header> : <header className="site-header"><div className="shell nav">
       <a className="brand" href="#/"><img src={base + 'mark.svg'} alt=""/>EngiScrolls</a>
-      <nav aria-label="Main navigation">{routes.map(([path, label]) => <a key={path} href={'#' + path} aria-current={route === path || (path === '/catalog' && route.startsWith('/scroll/')) || (path === '/community' && route.startsWith('/authors/')) ? 'page' : undefined}>{label}</a>)}</nav>
+      {navigationLinks}
       {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
-    </div></header>
+      <button className="button mode-switch" onClick={switchMode}>Agent Mode</button>
+    </div></header>}
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
-      {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} community={community} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
-        route.startsWith('/scroll/') ? <Detail state={state} id={route.slice('/scroll/'.length)} community={community}/> :
+      {route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
+        : route === '/catalog' ? (agent
+          ? <AgentCatalog items={agentRows} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly}
+            community={community} loading={state.status === 'loading'} error={state.status === 'error'} retry={retryCatalog}/>
+          : <CatalogPage state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
+        : routeId ? <Detail state={visibleState} id={routeId} community={community} agent={agent} restricted={restricted} switchMode={switchMode}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :
           <AuthorProfile id={route.slice('/authors/'.length)} snapshot={community} scrolls={scrolls}/> :
         route === '/submit' ? <Submit/> : route === '/specification' ? <Specification/> :
         route === '/about' ? <About/> : <div className="notice"><h1>Page not found</h1><a href="#/">Return home</a></div>}
     </main>
-    <footer><div className="shell footer"><span>EngiScrolls · A project of <a href="https://github.com/Patternity">Patternity</a></span><a href={registry}>GitHub repository ↗</a></div></footer>
+    <footer className={agent ? "terminal-footer" : undefined}><div className="shell footer"><span>EngiScrolls · A project of <a href="https://github.com/Patternity">Patternity</a></span><a href={registry}>GitHub repository ↗</a></div></footer>
   </>;
 }
 
