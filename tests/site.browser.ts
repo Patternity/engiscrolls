@@ -79,6 +79,10 @@ test('mobile layout, manifest generation and catalog retry', async ({ page }) =>
     json: { id: 456, full_name: 'example/demo', private: false, owner: { id: 123, login: 'example' } },
   }));
   await page.goto('./#/submit');
+  const submitLink = page.getByRole('link', { name: 'Submit', exact: true });
+  await expect(submitLink).toHaveAttribute('aria-current', 'page');
+  await expect(submitLink).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(submitLink).toHaveCSS('background-color', 'rgb(20, 20, 20)');
   await page.getByLabel('GitHub repository').fill('https://github.com/example/demo');
   await page.getByLabel('Source commit SHA').fill(revision);
   await page.getByLabel('Proposed identifier slug').fill('demo');
