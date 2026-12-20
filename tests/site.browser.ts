@@ -156,7 +156,7 @@ test('real package distribution, versioned schemas, human documentation and appr
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  for (const [family, version] of [['manifest', '1.0.0'], ['manifest', '2.0.0'], ['registry', '2'], ['execution', '1.0.0'], ['requirements', '1.0.0']]) {
+  for (const [family, version] of [['manifest', '1.0.0'], ['manifest', '2.0.0'], ['manifest', '2.1.0'], ['registry', '2'], ['execution', '1.0.0'], ['requirements', '1.0.0']]) {
     const response = await request.get(`./schemas/${family}/${version}/schema.json`);
     expect(response.ok()).toBeTruthy();
     expect((await response.json()).$id).toBe(`${schemaBase}${family}/${version}/schema.json`);
@@ -323,7 +323,11 @@ test('approved Onboarding metadata and a pinned target prompt are publicly disco
   expect(current.ok()).toBe(true);
   const metadata = await current.json();
   expect(metadata.id).toBe(onboardingId);
-  expect(metadata.release).toBe('2.0.0');
+  const catalog = await request.get('./catalog.json');
+  expect(catalog.ok()).toBe(true);
+  const approved = (await catalog.json()).scrolls.find((scroll: { entry: { id: string } }) => scroll.entry.id === onboardingId);
+  expect(metadata.release).toBe(approved.metadata.version);
+  expect(metadata.revision).toBe(approved.entry.source.revision);
   expect(metadata.skill).toBe('SKILL.md');
   expect(metadata.inventorySha256).toMatch(/^[a-f0-9]{64}$/);
   const inventory = await request.get(metadata.inventory);
@@ -340,4 +344,20 @@ test('approved Onboarding metadata and a pinned target prompt are publicly disco
   expect(prompt).toContain('633ba56c9729ba1b066ee823509d57f062f14acf');
   expect(prompt).toContain('Target EngiScroll ID: 49353940/linecore-led-games-scroll');
   expect(prompt).toContain('Approved metadata with inventory SHA-256');
+});
+
+test('public Agent Only index and community policy are discoverable', async ({ request }) => {
+  test.skip(!realPublished, 'Requires the public Agent Only index');
+  const index = await request.get('./agent-only.json');
+  expect(index.ok()).toBe(true);
+  const records = await index.json();
+  expect(records.version).toBe(1);
+  expect(Array.isArray(records.history)).toBe(true);
+  for (const record of [...records.scrolls, ...records.history]) {
+    expect(record.audience).toBe('agent-only');
+    expect(record.resolution).toContain(record.revision);
+  }
+  const policy = await request.get('./specification/2.1.0/community-trust.md');
+  expect(policy.ok()).toBe(true);
+  expect(await policy.text()).toContain('Automated validation confirms compliance');
 });
