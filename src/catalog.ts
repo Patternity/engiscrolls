@@ -2,18 +2,28 @@ import type { Scroll } from './model';
 
 export const scrollPath = (id: string) => `scroll/${id}/`;
 
-export interface Filters { query: string; category: string; platform: string; difficulty: string; type: string; sort: string }
-export const defaults: Filters = { query: '', category: '', platform: '', difficulty: '', type: '', sort: 'title' };
+export type Facet = 'type' | 'platform' | 'difficulty' | 'category';
+export type Filters = Record<Facet, string[]> & { query: string; sort: string };
+export const defaults: Filters = { query: '', category: [], platform: [], difficulty: [], type: [], sort: 'title' };
+
+export function facetValues(scroll: Scroll, facet: Facet): readonly string[] {
+  const { metadata } = scroll;
+  switch (facet) {
+    case 'type': return [metadata.type];
+    case 'platform': return metadata.platforms ?? [];
+    case 'difficulty': return metadata.difficulty ? [metadata.difficulty] : [];
+    case 'category': return metadata.categories;
+  }
+}
 
 export function filterScrolls(scrolls: Scroll[], filters: Filters) {
   const tokens = filters.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return scrolls.filter(({ metadata: m, entry }) => {
+  return scrolls.filter(scroll => {
+    const { metadata: m, entry } = scroll;
     const text = JSON.stringify([m, entry.owner.login, entry.id]).toLowerCase();
     return tokens.every(token => text.includes(token)) &&
-      (!filters.category || m.categories.includes(filters.category)) &&
-      (!filters.platform || m.platforms?.includes(filters.platform)) &&
-      (!filters.difficulty || m.difficulty === filters.difficulty) &&
-      (!filters.type || m.type === filters.type);
+      (['type', 'platform', 'difficulty', 'category'] as const).every(facet =>
+        !filters[facet].length || facetValues(scroll, facet).some(value => filters[facet].includes(value)));
   }).sort((a, b) => {
     if (filters.sort === 'author') {
       return a.entry.owner.login.localeCompare(b.entry.owner.login) || a.metadata.title.localeCompare(b.metadata.title);
