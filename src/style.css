@@ -170,3 +170,49 @@ footer a { color: #fff }
   .catalog-title, .catalog-search { display: grid }
   .catalog-results .copy { float: none; margin: 0 0 .75rem }
 }
+
+body { overflow-x: clip }
+.hero::before { z-index: -2 }
+.hero::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 100vw;
+  transform: translateX(-50%);
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#52260716 1px, transparent 1px),
+    linear-gradient(90deg, #52260716 1px, transparent 1px),
+    linear-gradient(#52260720 1px, transparent 1px),
+    linear-gradient(90deg, #52260720 1px, transparent 1px);
+  background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
+  background-position: var(--hero-x, 0px) var(--hero-y, 0px);
+  mask-image: radial-gradient(ellipse at 74% 44%, #000 14%, #000b 45%, transparent 90%);
+}
+
+.blueprint::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(transparent 46%, #fff2 50%, transparent 54%);
+  animation: blueprint-scan 9s linear infinite;
+}
+
+.diagram {
+  transform: translate(calc(var(--hero-x, 0px) * -.23), calc(var(--hero-y, 0px) * -.23));
+}
+.diagram-caption { position: relative; z-index: 2 }
+
+@keyframes blueprint-scan {
+  0%, 15% { transform: translateY(-100%) }
+  75%, 100% { transform: translateY(100%) }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero::after { background-position: 0 0 }
+  .blueprint::before { animation: none; content: none }
+  .diagram { transform: none }
+}
