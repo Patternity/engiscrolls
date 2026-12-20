@@ -66,9 +66,11 @@ export default function PackageDetail({ scroll, agent = false }: { scroll: Scrol
       <button className="button" onClick={copyLink}>Copy Link</button>
       <a className="button" href={archive} download={pkg.manifest.id + '.zip'}>Download Package</a>
       <a className="button" href={revision}>View Source</a>
-      {status && <span role="status">{status}</span>}
+      {status && <span className="copy-feedback" role="status">{status}</span>}
     </div>
-    <div className="package-nav" aria-label="Package documents">
+    <div className={agent ? undefined : "publication-layout"}>
+    <div className="publication-reader">
+    <div className="package-nav" role="group" aria-label="Package documents">
       {(Object.keys(documents) as OpenDocument[]).map(key =>
         <button key={key} className="button" aria-pressed={activeDocument === key} onClick={() => setDocument(key)}>{documents[key]}</button>)}
     </div>
@@ -108,8 +110,9 @@ export default function PackageDetail({ scroll, agent = false }: { scroll: Scrol
         </li>)}</ul>
       </>}
     </article>
-    <section className="panel"><h2>Publication evidence</h2><dl>
-      <dt>Approved commit</dt><dd><code>{source.revision}</code></dd>
+    </div>
+    <section className="panel publication-evidence" aria-labelledby="publication-evidence"><h2 id="publication-evidence">Publication evidence</h2><dl>
+      <dt>Approved commit</dt><dd><a href={revision}><code>{source.revision}</code></a></dd>
       <dt>Specification</dt><dd>{pkg.manifest.schemaVersion} · Package validation passed</dd>
       <dt>Provenance</dt><dd>OpenPGP key <code>{scroll.signer}</code></dd>
       <dt>Moderation</dt><dd>{scroll.approval ?
@@ -120,5 +123,6 @@ export default function PackageDetail({ scroll, agent = false }: { scroll: Scrol
       {pkg.manifest.evidence?.map(item => <div key={item.path} className="definition"><dt>Author evidence</dt>
         <dd><a href={root + item.path}>{item.level}</a></dd></div>)}
     </dl></section>
+    </div>
   </>;
 }

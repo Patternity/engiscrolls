@@ -347,3 +347,34 @@ body { overflow-x: clip }
 }
 
 .catalog-more { margin-top: 1rem }
+
+#root:not(.agent-mode) .scroll-actions {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+}
+.scroll-actions .copy-feedback { font-size: .8125rem; align-self: center }
+.publication-layout, .submission { display: grid; grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); align-items: start; gap: 1.25rem }
+.publication-reader { min-width: 0 }
+.publication-layout .package-nav { margin-block: 0; padding-block: 1.25rem .65rem }
+.publication-layout .package-document { margin-top: 0 }
+.publication-evidence { overflow-wrap: anywhere }
+.publication-layout .publication-evidence dl { display: block; margin-bottom: 0 }
+.publication-layout .publication-evidence dt { font-weight: 600 }
+.publication-layout .publication-evidence dd { margin: .2rem 0 .75rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line) }
+.publication-layout .publication-evidence dd:last-child { margin-bottom: 0; padding-bottom: 0; border: 0 }
+.submission .panel { margin: 0; min-width: 0 }
+#root:not(.agent-mode) .submission-form, #root:not(.agent-mode) .submission-result { background: #fff }
+.submission-form h2 { margin-bottom: 0 }
+.field-note { font-size: .8125rem; color: var(--muted); font-weight: 400 }
+.submission-error { margin: 0; padding: .65rem .8rem; border-left: 3px solid var(--accent); background: var(--bg) }
+.submission-guide li + li { margin-top: .65rem }
+.submission-guide ol { padding-left: 1.25rem }
+.submission-guide code, .submission-result code { overflow-wrap: anywhere }
+.submission-result pre { margin-top: 1rem; overflow: auto }
+@media (max-width: 900px) {
+  .publication-layout, .submission { grid-template-columns: minmax(0, 1fr) }
+}
+@media (min-width: 901px) {
+  .submission-guide { grid-column: 2; grid-row: 1 / span 2 }
+}

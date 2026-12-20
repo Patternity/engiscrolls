@@ -27,7 +27,7 @@ const currentRoute = () => {
   return window.location.hash.slice(1) || (path.startsWith('scroll/') ? '/' + path.replace(/\/$/, '') : '/');
 };
 
-function Copy({ value, label }: { value: string; label: string }) {
+function Copy({ value, label, primary = false }: { value: string; label: string; primary?: boolean }) {
   const [message, setMessage] = useState('');
   async function copy() {
     try {
@@ -37,7 +37,7 @@ function Copy({ value, label }: { value: string; label: string }) {
       setMessage('Clipboard unavailable. Use Download instead.');
     }
   }
-  return <span className="copy"><button onClick={copy} className="button">{label}</button><span role="status">{message}</span></span>;
+  return <span className="copy"><button onClick={copy} className={primary ? "button primary" : "button"}>{label}</button><span role="status">{message}</span></span>;
 }
 
 function Home() {
@@ -239,35 +239,54 @@ const inputFields: [keyof SourceInput, string, string][] = [
 ];
 
 function Submit() {
-  const [input, setInput] = useState<SourceInput>({ repository: '', revision: '', metadataPath: 'scroll.json', contentPath: 'SCROLL.md', packageRoot: '', slug: '' });
+  const [input, setInput] = useState<SourceInput>({ repository: '', revision: '', metadataPath: 'scroll.json', contentPath: 'SCROLL.md', packageRoot: '.', slug: '' });
   const [entry, setEntry] = useState<Entry>();
-  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent) {
     event.preventDefault();
-    setBusy(true); setEntry(undefined); setStatus('Looking up repository…');
-    try { const { makeEntry } = await import('./submit'); setEntry(await makeEntry(input)); setStatus('Manifest ready.'); }
-    catch (error) { setStatus(error instanceof Error ? error.message : 'Repository lookup failed.'); }
+    if (busy) return;
+    setBusy(true); setEntry(undefined); setError('');
+    try { const { makeEntry } = await import('./submit'); setEntry(await makeEntry(input)); }
+    catch (error) { setError(error instanceof Error ? error.message : 'Repository lookup failed.'); }
     finally { setBusy(false); }
   }
   const json = entry ? JSON.stringify(entry, null, 2) + '\n' : '';
   return <>
     <PageHeading label="Contribute" description={<p className="lead">Use <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>EngiScroll Onboarding</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>}>Submit an EngiScroll</PageHeading>
-    <div className="submit-layout"><form className="panel form" onSubmit={submit}>
-      {inputFields.filter(([key]) => !input.packageRoot.trim() || !['metadataPath', 'contentPath'].includes(key)).map(([key, label, placeholder]) => <label key={key}>{label}<input required={key !== 'packageRoot'} disabled={busy} placeholder={placeholder} value={input[key]} onChange={event => { setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setStatus(''); }}/></label>)}
-      <button className="button primary" disabled={busy}>Generate manifest</button>
-      <p className="muted">Set the package root for version 2. Leave it empty to submit a legacy two-file scroll.</p>
-      <p role="status">{status}</p>
-    </form><section className="panel">
-      <h2>Send a signed contribution</h2><ol>
-        <li>Create and sign the source commit with your account’s OpenPGP key. Push it to your public author repository.</li>
-        <li><a href={registry + '/fork'}>Fork the registry on GitHub</a> and clone your fork locally.</li>
-        <li>Save the generated file as <code>{entry ? 'manifest/' + entry.id + '.json' : 'manifest/OWNER_ID/SLUG.json'}</code>.</li>
-        <li>Commit locally using <code>git -c gpg.format=openpgp commit -S</code> and open a PR against <code>main</code>.</li>
-      </ol>
-      <p>The web editor does not sign with your personal OpenPGP key. Registry validation and maintainer review decide publication.</p><a href={contribution}>Full contribution instructions →</a>
-    </section></div>
-    {entry && <section className="panel"><h2>Generated manifest</h2><div className="actions"><Copy label="Copy JSON" value={json}/><button className="button" onClick={() => download(input.slug.trim() + '.json', json, 'application/json')}>Download JSON</button><a className="button" href={registry + '/compare'}>Open pull request interface</a></div><pre>{json}</pre></section>}
+    <div className="submit-layout submission">
+      <form className="panel form submission-form" onSubmit={submit} aria-labelledby="source-heading" aria-busy={busy}>
+        <h2 id="source-heading">Source revision</h2>
+        {inputFields.filter(([key]) => !input.packageRoot.trim() || !['metadataPath', 'contentPath'].includes(key)).map(([key, label, placeholder]) =>
+          <label key={key}>{label}<input required={key !== 'packageRoot'} disabled={busy} placeholder={placeholder}
+            spellCheck={false} autoCapitalize="none" value={input[key]} onChange={event => {
+              setInput({ ...input, [key]: event.target.value }); setEntry(undefined); setError('');
+            }}/>
+            {key === 'packageRoot' && <span className="field-note">Use <code>.</code> for the repository root. Clear this field for a legacy two-file EngiScroll.</span>}
+          </label>)}
+        {error && <p className="submission-error" role="alert">{error}</p>}
+        <button className={entry ? "button" : "button primary"} disabled={busy}>{busy ? 'Looking up repository…' : 'Generate manifest'}</button>
+      </form>
+      {entry && <section className="panel submission-result" aria-labelledby="manifest-heading">
+        <h2 id="manifest-heading">Generated manifest</h2>
+        <p role="status">Manifest ready. Save it as <code>manifest/{entry.id}.json</code>.</p>
+        <div className="actions"><Copy label="Copy JSON" value={json} primary/>
+          <button className="button" onClick={() => download(input.slug.trim() + '.json', json, 'application/json')}>Download JSON</button>
+          <a className="button" href={registry + '/compare'}>Open pull request interface</a>
+        </div>
+        <pre>{json}</pre>
+      </section>}
+      <section className="panel submission-guide"><h2>Send a signed contribution</h2>
+        <ol>
+          <li>Sign and push the source commit to your public repository.</li>
+          <li><a href={registry + '/fork'}>Fork the registry on GitHub</a> and clone your fork locally.</li>
+          <li>Save the generated file as <code>{entry ? 'manifest/' + entry.id + '.json' : 'manifest/OWNER_ID/SLUG.json'}</code>.</li>
+          <li>Sign your registry commit using <code>git -c gpg.format=openpgp commit -S</code> and open a PR against <code>main</code>.</li>
+        </ol>
+        <p>Registry validation and maintainer review decide publication.</p>
+        <a href={contribution}>Full contribution instructions →</a>
+      </section>
+    </div>
   </>;
 }
 
