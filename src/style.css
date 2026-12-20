@@ -378,3 +378,31 @@ body { overflow-x: clip }
 @media (min-width: 901px) {
   .submission-guide { grid-column: 2; grid-row: 1 / span 2 }
 }
+
+.mode-easter-egg svg { overflow: visible; pointer-events: none }
+.mode-easter-egg .robot-arm { transform-origin: 20px 14px }
+@media (prefers-reduced-motion: no-preference) {
+  .mode-easter-egg[data-gesture="hop"] svg { animation: robot-hop 480ms ease-in-out }
+  .mode-easter-egg[data-gesture="step"] svg { animation: robot-step 680ms ease-in-out }
+  .mode-easter-egg[data-gesture="wave"] .robot-arm { animation: robot-wave 720ms ease-in-out }
+  .mode-easter-egg:is(:hover, :focus-visible, [data-pointer-near]) :is(svg, .robot-arm) {
+    animation-play-state: paused;
+  }
+}
+@keyframes robot-hop {
+  0%, 100% { transform: translateY(0) }
+  42% { transform: translateY(-4px) }
+}
+@keyframes robot-step {
+  0%, 100% { transform: translate(0, 0) }
+  15% { transform: translate(-1.5px, -3px) }
+  30% { transform: translate(-3px, 0) }
+  50% { transform: translate(0, -4px) }
+  70% { transform: translate(3px, 0) }
+  84% { transform: translate(1.5px, -2.5px) }
+}
+@keyframes robot-wave {
+  0%, 100% { transform: rotate(0) }
+  25%, 65% { transform: rotate(-120deg) }
+  45%, 80% { transform: rotate(-80deg) }
+}

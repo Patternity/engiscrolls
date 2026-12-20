@@ -140,3 +140,35 @@ test('Agent Only empty state and both mobile interfaces fit a 360px viewport', a
   await expect(page.getByRole('heading', { name: 'No Agent Only publications' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });
+
+test('robot gestures pause near the pointer and respect reduced motion', async ({ browser, baseURL }) => {
+  for (const [gesture, random] of [['hop', .1], ['wave', .5], ['step', .9]] as const) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1200, height: 900 } });
+    try {
+      await page.clock.install();
+      await page.addInitScript(value => { Math.random = () => value; }, random);
+      await page.goto('./#/about');
+      const robot = page.getByRole('button', { name: 'Agent Mode', exact: true });
+      const bounds = (await robot.boundingBox())!;
+      const near = { x: bounds.x + bounds.width + 20, y: bounds.y + bounds.height / 2 };
+      await page.mouse.move(near.x, near.y);
+      await expect(robot).toHaveAttribute('data-pointer-near', '');
+      await page.clock.fastForward(31000);
+      await expect(robot).not.toHaveAttribute('data-gesture');
+      await page.mouse.move(700, 500);
+      await page.clock.fastForward(31000);
+      await expect(robot).toHaveAttribute('data-gesture', gesture);
+      await page.mouse.move(near.x, near.y);
+      const movingPart = robot.locator(gesture === 'wave' ? '.robot-arm' : 'svg');
+      await expect(movingPart).toHaveCSS('animation-play-state', 'paused');
+      const frame = await movingPart.evaluate(el => getComputedStyle(el).transform);
+      await page.clock.runFor(100);
+      expect(await movingPart.evaluate(el => getComputedStyle(el).transform)).toBe(frame);
+      await page.mouse.move(700, 500);
+      await expect(movingPart).toHaveCSS('animation-play-state', 'running');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect(robot).not.toHaveAttribute('data-gesture');
+      await expect(movingPart).toHaveCSS('animation-name', 'none');
+    } finally { await page.close(); }
+  }
+});
