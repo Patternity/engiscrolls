@@ -21,3 +21,10 @@ Validate a local package with `npm run package:validate -- /path/to/scroll` from
 ## Community
 
 [Community Projects](https://patternity.github.io/engiscrolls/#/community) discovers GitHub repositories with the `engiscrolls` topic. See the [community and agent operations guide](specification/v2/community.md) for EngiScroll Feedback, local account-bound permissions and Built with EngiScrolls attribution. The site has no separate accounts.
+
+## Agent Only discovery
+
+The public [Agent Only index](https://patternity.github.io/engiscrolls/agent-only.json)
+lists approved revisions and links directly to the integrity-bound package metadata.
+See [EngiScroll Specification 2.1.0](https://patternity.github.io/engiscrolls/specification/2.1.0/README.md)
+and the [community trust policy](https://patternity.github.io/engiscrolls/specification/2.1.0/community-trust.md).

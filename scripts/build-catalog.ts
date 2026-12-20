@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import type { Catalog, Entry, Scroll } from '../src/model';
 import { api, check, readSource, type Repository } from './github';
 import { delegations } from './policy';
+import { checkAuthorship } from './agent-policy';
 import { verifyCommit } from './verify-signatures';
 import { publishPackage } from './distribute';
 import { readPackage, validatePackage, sha256 } from './validate-package';
 import { markdownLimit, metadataLimit, parseScroll, screenScroll } from './validate-scroll';
 
-export async function resolveScroll(entry: Entry, expectedSigner?: number, distribute = false): Promise<Scroll> {
+export async function resolveScroll(entry: Entry, expectedSigner?: number, distribute = false): Promise<Scroll & { signerAccount: number; screeningFlags: string[] }> {
   const repositoryPath = '/repositories/' + entry.source.repositoryId;
   const repository = await api<Repository>(repositoryPath);
   check(!repository.private && repository.id === entry.source.repositoryId &&
@@ -18,10 +19,12 @@ export async function resolveScroll(entry: Entry, expectedSigner?: number, distr
     grant.repositoryId === repository.id).map(grant => grant.contributorId);
   const signers = repository.owner.type === 'User' ? [repository.owner.id, ...delegated] : delegated;
   if (expectedSigner !== undefined) check(signers.includes(expectedSigner), 'PR author is not authorized by the source repository');
+  let signerAccount = 0;
   let verified: Awaited<ReturnType<typeof verifyCommit>> | undefined;
   for (const signer of signers) {
     try {
       verified = await verifyCommit(repositoryPath, entry.source.revision, signer);
+      signerAccount = signer;
       break;
     } catch (error) {
       if (signer === signers.at(-1)) throw error;
@@ -31,16 +34,26 @@ export async function resolveScroll(entry: Entry, expectedSigner?: number, distr
   if (entry.schemaVersion === 2) {
     const pkg = validatePackage(await readPackage(repositoryPath, verified.commit.tree.sha, entry.source.packageRoot), entry.id.split('/')[1]);
     const m = pkg.manifest;
+    checkAuthorship(repository.full_name, m);
     const markdown = pkg.files.get('SCROLL.md')!;
-    const flags = new Set([...pkg.files.values()].flatMap(screenScroll));
+    // Exact schema declarations have already been validated and do not request network access.
+    const flags = new Set([...pkg.files].flatMap(([path, text]) => {
+      if (path === 'scroll.json' || path === 'requirements.json') {
+        const { $schema: _schema, ...fields } = JSON.parse(text);
+        return screenScroll(JSON.stringify(fields));
+      }
+      return screenScroll(text);
+    }));
     console.log(`Screening ${entry.id}: ${flags.size ? [...flags].join(', ') : 'no configured signals matched'}`);
-    return { entry, metadata: { specVersion: m.schemaVersion, id: m.id, title: m.title, summary: m.description,
+    return { entry, signerAccount, screeningFlags: [...flags], metadata: { specVersion: m.schemaVersion,
+      audience: m.audience ?? 'general', authorship: m.authorship, id: m.id, title: m.title, summary: m.description,
       authors: m.authors, version: m.version, categories: m.categories, tags: m.tags, license: m.license,
       type: m.type, difficulty: m.difficulty, maturity: m.maturity, agentEnvironments: m.compatibility,
       platforms: pkg.requirements.operatingSystems },
     markdown, sha256: sha256(markdown), signer: verified.signer,
     package: distribute ? await publishPackage(pkg, entry.id, entry.source.revision) : undefined };
   }
+  checkAuthorship(repository.full_name, {});
   const [raw, markdown] = await Promise.all([
     readSource(repositoryPath, verified.commit.tree.sha, entry.source.metadataPath, metadataLimit),
     readSource(repositoryPath, verified.commit.tree.sha, entry.source.contentPath, markdownLimit),
@@ -48,10 +61,10 @@ export async function resolveScroll(entry: Entry, expectedSigner?: number, distr
   const metadata = parseScroll(raw, markdown, entry.id.split('/')[1]);
   const signals = screenScroll(raw + '\n' + markdown);
   console.log(`Screening ${entry.id}: ${signals.length ? signals.join(', ') : 'no configured signals matched'}`);
-  return { entry, metadata, markdown, signer: verified.signer, sha256: createHash('sha256').update(markdown).digest('hex') };
+  return { entry, metadata, markdown, signerAccount, screeningFlags: signals, signer: verified.signer, sha256: createHash('sha256').update(markdown).digest('hex') };
 }
 
-export async function makeCatalog(entries: Entry[], load = resolveScroll): Promise<Catalog> {
+export async function makeCatalog(entries: Entry[], load: (entry: Entry) => Promise<Scroll> = resolveScroll): Promise<Catalog> {
   const seen = new Set<string>();
   for (const entry of entries) {
     check(!seen.has(entry.id), 'Duplicate registry identifier');

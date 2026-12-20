@@ -6,6 +6,7 @@ import type { CommunitySnapshot } from './community-model';
 import { defaults, download, facetValues, filterScrolls, safeLink, scrollPath, type Facet } from './catalog';
 import type { SourceInput } from './submit';
 import { agentPrompt } from './resolution';
+import { catalogForMode } from './agent-catalog';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
 import spec from '../specification/README.md?raw';
 import packageSpec from '../specification/v2/README.md?raw';
@@ -259,6 +260,12 @@ function Submit() {
 function Specification() {
   return <>
     <PageHeading label="Format documentation">EngiScroll Specification</PageHeading>
+    <div className="panel"><h2>Version 2.1.0</h2>
+      <p>Declares package audience and authorship while preserving the 2.0.0 package format.</p>
+      <div className="actions"><a href={base + 'specification/2.1.0/README.md'}>Read version 2.1.0</a>
+      <a href={base + 'schemas/manifest/2.1.0/schema.json'}>Manifest schema</a>
+      <a href={base + 'specification/2.1.0/community-trust.md'}>Agent Only community policy</a></div>
+    </div>
     <div className="panel"><h2>Version 2.0.0</h2>
       <p>Portable source-only packages, Agent Skills and immutable distribution.</p>
       <div className="actions"><a href={base + 'specification/2.0.0/README.md'}>Read version 2.0.0</a>
@@ -339,7 +346,7 @@ function App() {
       if (!response.ok) throw new Error('Catalog request failed');
       const data: Catalog = await response.json();
       if (data.schemaVersion !== 1 || !Array.isArray(data.scrolls)) throw new Error('Invalid catalog');
-      setState({ status: 'ready', data });
+      setState({ status: 'ready', data: catalogForMode(data, 'human') });
     }).catch(() => { if (!controller.signal.aborted) setState({ status: 'error' }); });
     return () => controller.abort();
   }, [attempt]);

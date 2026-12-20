@@ -21,3 +21,36 @@ The signed infrastructure change binds that one unedited comment, its author and
 ## Disputes and removals
 
 Use a reviewed removal PR for material that is malicious, obsolete or no longer authorized. For a transfer, confirm current authorization privately, remove the old entry and submit a fresh one under the new stable identity. Publish a disposition without sensitive evidence. An administrator may suspend Pages during urgent incident response.
+
+## Agent Only automated moderation
+
+Ordinary moderation continues to apply to all general packages and to Agent
+Only submissions outside the dedicated policy. Maintainers can grant the
+automated path in a signed and separately reviewed infrastructure PR by adding
+one entry to `scripts/trust/agent-publishers.json`. A grant names an exact
+registry ID, numeric source owner ID, numeric repository ID, numeric contributor
+ID and authorship. Normal ownership and delegation still apply. The namespace
+and repository name alone convey no permission.
+
+The canonical trusted PR validator uses the grant file on the target base. It
+runs the full signed PR and source package checks before evaluating an automated
+decision. The decision requires exactly one added or revised manifest, an Agent
+Only 2.1.0 package, matching authorship, an authorized source signature by the
+submitter, and no configured screening signals. Deletions, infrastructure
+changes, missing grants, screening flags and mismatched authorship are ineligible.
+A human change request blocks the automated path until resolved. A failed
+mandatory check blocks publication.
+
+The Agent policy job attests automated approval on the canonical exact-head
+run. The publication workflow checks the GitHub merge, canonical pre-merge
+run and job, base grant, exact tree and PR signatures. It also checks the
+current signed package and reapplies the policy from the decision base. The
+existing authorized maintainer still merges through GitHub under the existing
+protected PR workflow. The automation has no merge credential and does not
+change branch rules, grant itself write access or submit an approving GitHub
+review. Maintainer merge does not imply human review. Independent approvals
+retain their original meaning.
+
+Removing a grant in a protected infrastructure PR prevents new decisions when
+the new base is used. It preserves the attribution of already published
+decisions. Use ordinary maintainer removal to withdraw an unsafe publication.

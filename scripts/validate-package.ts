@@ -6,13 +6,15 @@ import { SaxesParser } from 'saxes';
 import { parseDocument } from 'yaml';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
-import manifestSchema from '../schemas/manifest/2.0.0/schema.json';
+import manifestV2 from '../schemas/manifest/2.0.0/schema.json';
+import manifestV21 from '../schemas/manifest/2.1.0/schema.json';
 import requirementsSchema from '../schemas/requirements/1.0.0/schema.json';
 import { api, blobId, check, shaPattern, type TreeItem } from './github';
 import { localReference, packagePath, type PackageManifest, type Requirements } from '../src/package-model';
 
 const ajv = new Ajv2020({ strict: true, validateFormats: false });
-const validManifest = ajv.compile<PackageManifest>(manifestSchema);
+const validManifestV2 = ajv.compile<PackageManifest>(manifestV2);
+const validManifestV21 = ajv.compile<PackageManifest>(manifestV21);
 const validRequirements = ajv.compile<Requirements>(requirementsSchema);
 export const limits = { file: 256 * 1024, total: 2 * 1024 * 1024, count: 96 };
 const mandatory = ['scroll.json', 'SKILL.md', 'SCROLL.md', 'AGENTS.md', 'README.md', 'LICENSE', 'requirements.json'];
@@ -113,6 +115,7 @@ export function validatePackage(input: ReadonlyMap<string, Buffer>, expectedId?:
   });
   for (const path of mandatory) check(files.get(path)?.trim(), `Missing or empty mandatory file: ${path}`);
   const manifest: unknown = JSON.parse(files.get('scroll.json')!);
+  const validManifest = (manifest as { schemaVersion?: string } | null)?.schemaVersion === '2.1.0' ? validManifestV21 : validManifestV2;
   check(validManifest(manifest), `Invalid or unsupported package manifest: ${ajv.errorsText(validManifest.errors)}`);
   check(expectedId === undefined || manifest.id === expectedId, 'Package identifier differs from registry slug');
   const requirements: unknown = JSON.parse(files.get('requirements.json')!);

@@ -7,9 +7,14 @@ export function packagePath(path: string) {
     !['node_modules', 'vendor-packages', 'dist', '__pycache__'].includes(part.toLowerCase()));
 }
 
+export type Audience = 'general' | 'agent-only';
+export type Authorship = 'human' | 'agent' | 'collaborative';
+
 export interface PackageManifest {
   $schema: string;
-  schemaVersion: '2.0.0';
+  schemaVersion: '2.0.0' | '2.1.0';
+  audience?: Audience;
+  authorship?: Authorship;
   id: string;
   version: string;
   title: string;

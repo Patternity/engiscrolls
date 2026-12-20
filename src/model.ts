@@ -1,4 +1,4 @@
-import type { Distribution } from './package-model';
+import type { Audience, Authorship, Distribution } from './package-model';
 
 interface RegistrySource { repository: string; repositoryId: number; revision: string }
 interface RegistryIdentity { id: string; owner: { githubId: number; login: string } }
@@ -13,7 +13,9 @@ export interface PackageEntry extends RegistryIdentity {
 export type Entry = LegacyEntry | PackageEntry;
 
 export interface Metadata {
-  specVersion: '1.0.0' | '2.0.0';
+  specVersion: '1.0.0' | '2.0.0' | '2.1.0';
+  audience?: Audience;
+  authorship?: Authorship;
   id: string;
   title: string;
   summary: string;
@@ -45,7 +47,9 @@ export interface Scroll {
   sha256: string;
   signer: string;
   approval?: string;
-  approvalType?: 'independent' | 'maintainer-self';
+  approvalType?: 'independent' | 'maintainer-self' | 'agent-policy';
+  validation?: { automated: boolean; humanReviewed: boolean; independentlyVerified: boolean };
+  epoch?: number;
   package?: Distribution;
 }
 

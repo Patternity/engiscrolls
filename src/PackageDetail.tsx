@@ -18,6 +18,7 @@ import { agentPrompt } from './resolution';
 export const markdownCapabilities = {
   '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
   '2.0.0': { tables: true, syntaxHighlighting: true, localImages: true },
+  '2.1.0': { tables: true, syntaxHighlighting: true, localImages: true },
 } as const;
 
 const highlight = createLowlight({ bash, sh: bash, json, javascript, js: javascript, typescript, ts: typescript,
@@ -112,7 +113,7 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
       <dt>Specification</dt><dd>{pkg.manifest.schemaVersion} · Package validation passed</dd>
       <dt>Provenance</dt><dd>OpenPGP key <code>{scroll.signer}</code></dd>
       <dt>Moderation</dt><dd>{scroll.approval ?
-        <a href={scroll.approval}>{scroll.approvalType === 'maintainer-self' ? 'Maintainer self-approval' : 'Independent maintainer approval'}</a> : 'Local validation only'}</dd>
+        <a href={scroll.approval}>{scroll.approvalType === 'agent-policy' ? 'Automated Validation' : scroll.approvalType === 'maintainer-self' ? 'Maintainer self-approval' : 'Independent maintainer approval'}</a> : 'Local validation only'}</dd>
       <dt>Static security screening</dt><dd>Performed during validation. Inspect instructions before use.</dd>
       <dt>AI-assisted review</dt><dd>Not performed</dd>
       <dt>License</dt><dd><a href={root + 'LICENSE'}>{pkg.manifest.license}</a></dd>

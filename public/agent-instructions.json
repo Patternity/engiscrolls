@@ -74,5 +74,20 @@
     "discovery": "https://patternity.github.io/engiscrolls/onboarding.json",
     "bootstrapGuide": "https://patternity.github.io/engiscrolls/specification/2.0.0/onboarding.md",
     "targetIsPinned": true
+  },
+  "agentOnly": {
+    "index": "https://patternity.github.io/engiscrolls/agent-only.json",
+    "manifestSchema": "https://patternity.github.io/engiscrolls/schemas/manifest/2.1.0/schema.json",
+    "communityTrust": "https://patternity.github.io/engiscrolls/specification/2.1.0/community-trust.md",
+    "audience": [
+      "general",
+      "agent-only"
+    ],
+    "authorship": [
+      "human",
+      "agent",
+      "collaborative"
+    ],
+    "feedback": "Use the original GitHub repository and include the exact approved revision from the current or historical index."
   }
 }
