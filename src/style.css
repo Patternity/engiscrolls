@@ -308,6 +308,7 @@ body { overflow-x: clip }
 
 .author-link { font-weight: 600 }
 .author-handle { font-weight: 500 }
+.page-heading .author-handle { color: var(--muted) }
 .author-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr); align-items: start; gap: 1.25rem }
 .author-layout .panel { margin-top: 0 }
 .author-scrolls { list-style: none; padding: 0; margin: 0 }
