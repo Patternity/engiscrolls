@@ -5,6 +5,7 @@ import { AuthorProfile, CommunityProjects, ScrollCommunity, useCommunity } from 
 import type { CommunitySnapshot } from './community-model';
 import { defaults, download, filterScrolls, safeLink, scrollPath, type Filters } from './catalog';
 import type { SourceInput } from './submit';
+import { agentPrompt } from './resolution';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
 import spec from '../specification/README.md?raw';
 import packageSpec from '../specification/v2/README.md?raw';
@@ -44,13 +45,13 @@ function Home() {
     <section className="hero">
       <div className="hero-text">
         <p className="eyebrow">Patternity · Open registry</p>
-        <h1>Engineering knowledge<br/>built to be <em>reused.</em></h1>
+        <h1>Engineering knowledge<br/>built to be reused.</h1>
         <p className="lead">EngiScrolls is a curated registry of reusable engineering knowledge for AI agents.</p>
         <div className="actions"><a className="button primary" href="#/catalog">Explore EngiScrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit">Submit an EngiScroll</a></div>
       </div>
       <div className="blueprint" aria-hidden="true">
         <div className="diagram"><span className="corner top-left"/><span className="corner top-right"/><span className="corner bottom-left"/><span className="corner bottom-right"/><img src={base + 'mark.svg'} alt=""/><span className="diagram-axis axis-x"/><span className="diagram-axis axis-y"/></div>
-        <div className="diagram-caption"><span>ENGISCROLL</span><span>SPEC 1.0.0</span></div>
+        <div className="diagram-caption"><span>EngiScroll</span><span>Spec 2.0.0</span></div>
       </div>
     </section>
     <section className="home-guide" aria-label="Using EngiScrolls">
@@ -74,27 +75,46 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
   };
   function update(key: keyof Filters, value: string) { setFilters(previous => ({ ...previous, [key]: value })); }
   return <>
-    <Heading label="Discovery">EngiScroll catalog</Heading>
-    <p className="lead">Find an approved revision for your engineering task.</p>
-    <div className="filters">
-      <label className="search">Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-      {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'EngiScroll type' : key[0].toUpperCase() + key.slice(1)}</span>
-        <select id={'filter-' + key} value={filters[key]} onChange={event => update(key, event.target.value)}>
-          <option value="">All</option>{[...new Set(options[key])].sort().map(option => <option key={option}>{option}</option>)}
-        </select></label>)}
-      <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}><option value="title">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="author">Author</option></select></label>
-      <button className="button" onClick={() => setFilters(defaults)}>Reset filters</button>
-    </div>
+    <section className="catalog-intro">
+      <div className="catalog-title">
+        <Heading label="Discovery">EngiScroll catalog</Heading>
+        <p>Find an approved revision for your engineering task.</p>
+      </div>
+      <div className="catalog-search">
+        <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
+        <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}><option value="title">Title A–Z</option><option value="title-desc">Title Z–A</option><option value="author">Author</option></select></label>
+      </div>
+    </section>
+    <div className="catalog-layout">
+      <aside className="filters" aria-label="Catalog filters">
+        {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'EngiScroll type' : key[0].toUpperCase() + key.slice(1)}</span>
+          <select id={'filter-' + key} value={filters[key]} onChange={event => update(key, event.target.value)}>
+            <option value="">All</option>{[...new Set(options[key])].sort().map(option => <option key={option}>{option}</option>)}
+          </select></label>)}
+      </aside>
+      <section aria-label="Catalog results">
+        <div className="catalog-summary">
+          {state.status === 'ready' && <p>{visible.length} {visible.length === 1 ? 'EngiScroll' : 'EngiScrolls'}</p>}
+          <button className="button" onClick={() => setFilters(defaults)}>Reset filters</button>
+        </div>
     {state.status === 'loading' && <p role="status">Loading catalog…</p>}
     {state.status === 'error' && <div className="notice" role="alert"><p>The catalog could not be loaded.</p><button className="button" onClick={retry}>Try again</button></div>}
     {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching EngiScrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first EngiScroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit an EngiScroll →</a>}</section>}
-    <div className="results">{visible.map(scroll => <article key={scroll.entry.id} className="result">
+    <div className="results catalog-results">{visible.map(scroll => <article key={scroll.entry.id} className="result">
+      {scroll.package && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
       <p className="eyebrow">{scroll.metadata.type} · v{scroll.metadata.version}</p>
       <h2><a href={scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
       <p>{scroll.metadata.summary}</p><p className="muted">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
-      <div className="tags">{[...scroll.metadata.categories, ...(scroll.metadata.tags ?? []), ...(scroll.metadata.platforms ?? []), ...(scroll.metadata.difficulty ? [scroll.metadata.difficulty] : [])].map((tag, index) => <span key={index}>{tag}</span>)}</div>
-      <p className="muted">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
+      <div className="tags">
+        {scroll.metadata.categories.map(tag => <span className="category" key={tag}>{tag}</span>)}
+        {scroll.metadata.tags?.map(tag => <span key={tag}>{tag}</span>)}
+        {scroll.metadata.platforms?.map(platform => <span className="platform" key={platform}>{platform}</span>)}
+        {scroll.metadata.difficulty && <span className="difficulty">{scroll.metadata.difficulty}</span>}
+      </div>
+      <p className="muted catalog-status">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
     </article>)}</div>
+      </section>
+    </div>
   </>;
 }
 
@@ -260,7 +280,7 @@ function App() {
       <nav aria-label="Main navigation">{routes.map(([path, label]) => <a key={path} href={'#' + path} aria-current={route === path || path === '/catalog' && route.startsWith('/scroll/') ? 'page' : undefined}>{label}</a>)}</nav>
       <a className="button nav-submit" href="#/submit" aria-current={route === '/submit' ? 'page' : undefined}>Submit<span aria-hidden="true"> ↗</span></a>
     </div></header>
-    <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
+    <main className={'shell main' + (route === '/' || route === '/catalog' ? ' main-featured' : '')} id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? <Home/> : route === '/catalog' ? <CatalogPage state={state} retry={() => { setState({ status: 'loading' }); setAttempt(attempt + 1); }}/> :
         route.startsWith('/scroll/') ? <Detail state={state} id={route.slice('/scroll/'.length)} community={community}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
