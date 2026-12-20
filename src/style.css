@@ -290,7 +290,7 @@ body { overflow-x: clip }
     padding-bottom: 0;
   }
   .catalog-intro .page-heading { padding-top: 1.35rem }
-  .catalog-content {
+  .catalog-layout .catalog-content {
     contain: size;
     min-height: 14rem;
     overflow: auto;

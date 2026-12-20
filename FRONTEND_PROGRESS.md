@@ -21,3 +21,10 @@
 - Both presentations limit initial list rendering to 60 rows. Catalog queries share the same search cache, category matching, and rank functions.
 - Build and 29 unit tests passed. Fixture browser run: 10 passed and 5 publication-only tests deferred to the isolated full demonstration.
 - Next: run the static demo and full browser suite, capture and inspect eight screenshots, write the report, and push/open a draft PR only. Do not deploy.
+
+## Review checkpoint
+- Implementation and visual review complete. All 29 unit tests and all 15 Chromium tests passed against the isolated static review build.
+- The direct Agent Only test uses the canonical generated static URL. It verifies the initial Human invitation, then switches on the same page and verifies publication evidence, archive and clipboard actions.
+- Ten screenshots, including two live baseline captures, are retained in docs/frontend-review. The populated Agent Only screenshot uses an isolated fixture.
+- Local demo: http://127.0.0.1:4257/engiscrolls/#/catalog. If the temporary server or files are gone, run the three preparation and server commands in FRONTEND_SOCIAL_EXPERIENCE_REPORT.md.
+- Exact continuation: review the draft PR and screenshots. Make any requested design adjustments on the same branch, rerun the documented tests, and wait for explicit design acceptance before merging or deploying. No production changes were made by this branch.

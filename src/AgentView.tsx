@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { catalogSorts, facetValues, filterScrolls, matchScrolls, scrollPath, type Filters } from './catalog';
+import { catalogSorts, defaults, facetValues, filterScrolls, matchScrolls, scrollPath, type Filters } from './catalog';
 import { RepositoryStars, ScrollAuthor } from './Community';
 import type { CommunitySnapshot } from './community-model';
 import type { Scroll, ScrollRevision } from './model';
@@ -24,6 +24,7 @@ export function AgentCatalog({ items, filters, setFilters, agentOnly, setAgentOn
 }) {
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(60);
+  const [showCategories, setShowCategories] = useState(false);
   const visible = useMemo(() => filterScrolls(items, filters, community), [items, filters, community]);
   const counts = useMemo(() => {
     const categories = new Map<string, number>();
@@ -53,12 +54,14 @@ export function AgentCatalog({ items, filters, setFilters, agentOnly, setAgentOn
         <fieldset><legend>Audience</legend>
           <label><input type="checkbox" checked={agentOnly} onChange={event => { setAgentOnly(event.target.checked); setLimit(60); }}/> Agent Only</label>
         </fieldset>
-        <fieldset><legend>Category</legend>
+        <button type="button" className="button terminal-category-toggle" aria-controls="terminal-categories"
+          aria-expanded={showCategories} onClick={() => setShowCategories(value => !value)}>Categories{filters.category.length ? ` (${filters.category.length})` : ''}</button>
+        <fieldset id="terminal-categories" className={showCategories ? 'terminal-categories is-open' : 'terminal-categories'}><legend>Category</legend>
           {counts.map(([category, count]) => <label key={category}><input type="checkbox" checked={filters.category.includes(category)}
             onChange={event => update({ ...filters, category: event.target.checked ? [...filters.category, category] : filters.category.filter(value => value !== category) })}/>
             <span>{category}</span><small>{count}</small></label>)}
         </fieldset>
-        <button className="button" onClick={() => { update({ query: '', sort: 'popular', category: [], type: [], difficulty: [], platform: [] }); setAgentOnly(false); }}>Reset filters</button>
+        <button className="button" onClick={() => { update({ ...defaults }); setAgentOnly(false); }}>Reset filters</button>
       </aside>
       <section className="terminal-results catalog-content" aria-label="Catalog results" tabIndex={0}>
         <div className="terminal-list-head"><span>Entry</span><span>Source repository</span></div>

@@ -4,6 +4,7 @@ import type { CommunitySnapshot } from '../src/community-model';
 import { agentPrompt } from '../src/resolution';
 import { schemaBase } from '../src/package-model';
 import { scroll } from './fixtures';
+import { scrollPage } from '../scripts/scroll-pages';
 
 const repository = 'https://github.com/fixture/ngscroll-ai-configuration';
 const entry: PackageEntry = { schemaVersion: 2, id: '123/agent-fixture', owner: { githubId: 123, login: 'fixture' },
@@ -78,7 +79,11 @@ test('direct Agent Only links open the invitation and reveal pinned package evid
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.route('**/catalog.json', route => route.fulfill({ json: catalog }));
   await page.route('**/community.json', route => route.fulfill({ json: community }));
-  await page.goto('./#/scroll/123/agent-fixture');
+  const template = await (await page.request.get('./')).text();
+  const fallback = (await scrollPage(template, agentFixture))!;
+  expect(fallback).not.toContain(agentFixture.metadata.title);
+  await page.route('**/scroll/123/agent-fixture/', route => route.fulfill({ contentType: 'text/html', body: fallback }));
+  await page.goto('./scroll/123/agent-fixture/');
   await expect(page.getByRole('heading', { name: 'Agent Only EngiScroll' })).toBeVisible();
   await expect(page.getByText('Configuration inspection', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Switch to Agent Mode' }).click();

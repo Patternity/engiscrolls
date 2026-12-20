@@ -45,6 +45,7 @@
 .terminal-browser { display: grid; grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr); border: 1px solid var(--line); margin-top: 1rem }
 .terminal-facets { padding: .85rem; border-right: 1px solid var(--line); background: var(--panel) }
 .terminal-facets fieldset { border: 0; padding: 0; margin: 0 0 1.2rem; min-width: 0 }
+.terminal-category-toggle { display: none !important }
 .terminal-facets legend { font-weight: 700; margin-bottom: .45rem }
 .terminal-facets label { display: flex; align-items: center; font-weight: 400; gap: .45rem; padding: .35rem 0 }
 .terminal-facets label small { margin-left: auto; color: var(--muted) }
@@ -68,9 +69,17 @@
 @media (max-width: 700px) {
   .terminal-browser, .terminal-welcome { grid-template-columns: minmax(0, 1fr) }
   .terminal-facets { border-right: 0; border-bottom: 1px solid var(--line) }
+  .terminal-category-toggle { display: inline-flex !important; margin-right: .4rem }
+  .terminal-categories:not(.is-open) { display: none }
+  .terminal-categories.is-open { margin-top: .75rem }
   .terminal-welcome pre { width: fit-content }
   .terminal-entries li { grid-template-columns: 1fr }
   .terminal-repo { text-align: left }
 }
 @media (max-width: 420px) { .terminal-toolbar { grid-template-columns: 1fr } }
 @media (prefers-reduced-motion: reduce) { .terminal-cursor { animation: none } }
+
+.agent-mode .results { grid-template-columns: minmax(0, 1fr); gap: 0 }
+.agent-mode .results .result + .result { border-top: 0 }
+.agent-mode .community-links { gap: .45rem .8rem }
+.agent-mode .community-links a { text-underline-offset: .18em }

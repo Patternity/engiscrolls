@@ -333,9 +333,18 @@ function App() {
   const scrolls = visibleState.status === 'ready' ? visibleState.data.scrolls : [];
   const agentRows = useMemo(() => agent && visibleState.status === 'ready'
     ? catalogForMode(visibleState.data, 'agent', agentOnly).scrolls : [], [agent, agentOnly, visibleState]);
-  useLayoutEffect(() => { document.getElementById('root')?.classList.toggle('agent-mode', agent); }, [agent]);
+  const focusModeSwitch = useRef(false);
+  useLayoutEffect(() => {
+    const root = document.getElementById('root');
+    root?.classList.toggle('agent-mode', agent);
+    if (focusModeSwitch.current) {
+      root?.querySelector<HTMLButtonElement>('.mode-switch')?.focus({ preventScroll: true });
+      focusModeSwitch.current = false;
+    }
+  }, [agent]);
   function switchMode() {
     const next = agent ? 'human' : 'agent';
+    focusModeSwitch.current = true;
     setMode(next);
     if (next === 'human') {
       setAgentOnly(false);
@@ -344,6 +353,8 @@ function App() {
         const categories = new Set([...initialCategories, ...human.flatMap(item => facetValues(item, 'category'))]);
         setFilters(previous => ({ ...previous, category: previous.category.filter(value => categories.has(value)) }));
       }
+    } else {
+      setFilters(previous => ({ ...previous, platform: [], difficulty: [], type: [] }));
     }
     try { localStorage.setItem('engiscrolls-mode', next); } catch { /* Storage is optional. */ }
   }
