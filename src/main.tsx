@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import Markdown from 'react-markdown';
 import { AuthorProfile, CommunityProjects, ScrollCommunity, useCommunity } from './Community';
 import type { CommunitySnapshot } from './community-model';
@@ -295,11 +295,23 @@ function App() {
   const main = useRef<HTMLElement>(null);
   const community = useCommunity();
   const scrolls = state.status === 'ready' ? state.data.scrolls : [];
+  const previousRoute = useRef(route);
   useEffect(() => {
-    function routeChange() { setRoute(currentRoute()); window.scrollTo(0, 0); main.current?.focus(); }
+    const restoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    function routeChange() { setRoute(currentRoute()); }
     window.addEventListener('hashchange', routeChange);
-    return () => window.removeEventListener('hashchange', routeChange);
+    return () => {
+      window.removeEventListener('hashchange', routeChange);
+      window.history.scrollRestoration = restoration;
+    };
   }, []);
+  useLayoutEffect(() => {
+    if (previousRoute.current === route) return;
+    previousRoute.current = route;
+    main.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [route]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(base + 'catalog.json', { signal: controller.signal }).then(async response => {

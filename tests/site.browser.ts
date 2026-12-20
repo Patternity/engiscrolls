@@ -36,6 +36,28 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   expect(errors).toEqual([]);
 });
 
+test('hash navigation and browser history open each page at the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 500 });
+  await page.goto('./#/specification');
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  async function expectTop() {
+    await expect(page.getByRole('main')).toBeFocused();
+    expect(await page.evaluate(() => new Promise<number>(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY)))))).toBe(0);
+  }
+  await page.evaluate(() => window.scrollTo(0, 250));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await nav.getByRole('link', { name: 'Community Projects' }).evaluate(link => (link as HTMLAnchorElement).click());
+  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
+  await expectTop();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'EngiScroll Specification' })).toBeVisible();
+  await expectTop();
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
+  await expectTop();
+});
+
 test('approved detail via isolated fixture, search, filters, sorting, exact copy/download and safe Markdown', async ({ page, context }) => {
   const content = markdown + '\n<script>alert(1)</script>\n\n[Unsafe](javascript:alert%281%29)\n\n![tracking](https://example.invalid/x.png)\n';
   const another = { ...scroll, entry: { ...scroll.entry, id: '123/other' }, metadata: { ...scroll.metadata, title: 'Another fixture', platforms: ['Windows'] } };
