@@ -1,3 +1,4 @@
+import { PageHeading } from './PageHeading';
 import { useEffect, useState } from 'react';
 import { scrollPath } from './catalog';
 import type { Scroll } from './model';
@@ -72,11 +73,12 @@ export function CommunityProjects({ snapshot, scrolls }: { snapshot?: CommunityS
   const languages = [...new Set(index.projects.flatMap(project => project.language ? [project.language] : []))].sort();
   const results = projectResults(index.projects.filter(project => !association || project.topics.includes(topics[association])), search, language, sort);
   return <>
-    <h1>Community Projects</h1>
-    <p>Projects using the <code>engiscrolls</code> GitHub topic. Topic associations are self-declared attribution.</p>
-    <p><a href={githubDiscovery(communityTopic)}>Discover projects on GitHub ↗</a></p>
+    <PageHeading label="Built with EngiScrolls" description={<>
+      <p className="lead">Projects using the <code>engiscrolls</code> GitHub topic. Topic associations are self-declared attribution.</p>
+      <a className="button" href={githubDiscovery(communityTopic)}>Discover projects on GitHub ↗</a>
+    </>}>Community Projects</PageHeading>
     <Freshness snapshot={snapshot} index={index}/>
-    <div className="actions">
+    <div className="panel project-filters">
       <label>Search projects<input type="search" value={search} onChange={event => setSearch(event.target.value)}/></label>
       <label>Language<select value={language} onChange={event => setLanguage(event.target.value)}>
         <option value="">All languages</option>{languages.map(value => <option key={value}>{value}</option>)}
@@ -90,7 +92,7 @@ export function CommunityProjects({ snapshot, scrolls }: { snapshot?: CommunityS
       </select></label>
     </div>
     {!!results.length ? <ProjectCards projects={results} scrolls={scrolls} topics={topics}/> :
-      <p>{index.projects.length ? 'No matching projects.' : index.status === 'unavailable' ? 'Project metadata could not be loaded.' : 'No public projects found in this snapshot.'}</p>}
+      <p className="notice">{index.projects.length ? 'No matching projects.' : index.status === 'unavailable' ? 'Project metadata could not be loaded.' : 'No public projects found in this snapshot.'}</p>}
   </>;
 }
 
@@ -98,11 +100,11 @@ export function AuthorProfile({ id, snapshot, scrolls }: { id: string; snapshot?
   const publications = scrolls.filter(scroll => String(scroll.entry.owner.githubId) === id);
   const author = snapshot?.authors[id];
   const login = author?.login ?? publications[0]?.entry.owner.login;
-  if (!login || !githubLogin.test(login)) return <h1>Author profile unavailable</h1>;
+  if (!login || !githubLogin.test(login)) return <div className="notice"><h1>Author profile unavailable</h1><a href="#/catalog">Back to catalog</a></div>;
   return <>
-    <h1>{author?.name || login}</h1>
-    <p><a href={'https://github.com/' + login}>@{login} on GitHub ↗</a>{author && ' · ' + (author.kind === 'Organization' ? 'Organization' : 'Individual')}</p>
-    {author?.bio && <p>{author.bio}</p>}
+    <PageHeading label={author?.kind === 'Organization' ? 'Organization' : 'Author'}
+      description={<>{author?.bio && <p className="lead">{author.bio}</p>}
+        <a className="button" href={'https://github.com/' + login}>@{login} on GitHub ↗</a></>}>{author?.name || login}</PageHeading>
     {author && <p>{author.publicRepos ?? "—"} public GitHub repositories · {author.followers ?? "—"} GitHub followers</p>}
     <Freshness snapshot={snapshot}/>
     <section className="panel"><h2>Published EngiScrolls</h2><ul>
