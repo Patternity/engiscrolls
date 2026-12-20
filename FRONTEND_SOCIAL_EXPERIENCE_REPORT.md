@@ -30,7 +30,7 @@ history, signatures or package bytes.
 
 The Human interface retains the original palette, General Sans, navigation,
 orange grid, card design and interaction layout. The sort list and repository star links are integrated without a theme
-change. An understated robot icon opens Agent Mode from the shared header.
+change. An understated robot icon opens Agent Mode from above “ng” in the shared wordmark.
 The icon has an accessible name and keyboard focus.
 
 Agent Mode uses a separate shell, monochrome monospace typography, a

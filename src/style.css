@@ -324,11 +324,16 @@ body { overflow-x: clip }
 
 .repository-stars { display: inline-block; margin-inline-start: .65rem; font-size: .875rem; font-weight: 500; color: var(--muted) }
 
+.brand-lockup { position: relative; display: flex }
 .mode-easter-egg {
+  position: absolute;
+  left: calc(26px + .65rem + 26px);
+  bottom: calc(50% + 9px);
+  transform: translateX(-50%);
   display: inline-grid;
   place-items: center;
-  flex: 0 0 32px;
-  min-height: 44px;
+  width: 28px;
+  height: 22px;
   border: 0;
   padding: 0;
   background: transparent;
@@ -336,7 +341,7 @@ body { overflow-x: clip }
   cursor: pointer;
 }
 .mode-easter-egg:hover, .mode-easter-egg:focus-visible { color: var(--ink) }
-.site-header .nav:not(:has(.nav-submit)) .mode-switch { margin-left: auto }
+@media (max-width: 760px) { .brand-lockup { margin-top: .4rem } }
 @media (min-width: 761px) and (max-width: 1080px) {
   .site-header .nav { gap: .85rem }
   .site-header .nav nav { gap: .65rem }

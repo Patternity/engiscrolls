@@ -33,3 +33,7 @@
 - Human Mode now uses a small robot icon without a visible label for Agent Mode. The accessible name, keyboard focus, and terminal exit control are retained.
 - Refreshed the Human review screenshots. Build, 29 unit tests, and all 15 local demo browser tests passed.
 - Continue design review in draft PR #37. No production deployment until acceptance.
+
+## Wordmark refinement
+- Moved the robot over “ng” in the wordmark. The home link and mode control are separate keyboard targets.
+- Verified glyph alignment and full mobile visibility. All 15 demo browser tests passed, and the Human screenshots are updated.

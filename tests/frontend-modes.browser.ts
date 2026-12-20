@@ -50,6 +50,21 @@ test('audience isolation, shared controls, terminal filters and persistence', as
   const modeEntry = page.getByRole('button', { name: 'Agent Mode', exact: true });
   await expect(modeEntry).toHaveText('');
   await expect(modeEntry.locator('svg')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'EngiScrolls', exact: true })).toHaveAttribute('href', '#/');
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const bounds = await page.locator('.brand-lockup').evaluate(lockup => {
+    const range = document.createRange();
+    const text = lockup.querySelector('.brand-wordmark')!.firstChild!;
+    range.setStart(text, 1);
+    range.setEnd(text, 3);
+    const letters = range.getBoundingClientRect();
+    const icon = lockup.querySelector('svg')!.getBoundingClientRect();
+    return { left: letters.left, right: letters.right, top: letters.top,
+      iconCenter: icon.left + icon.width / 2, iconBottom: icon.bottom };
+  });
+  expect(bounds.iconCenter).toBeGreaterThan(bounds.left);
+  expect(bounds.iconCenter).toBeLessThan(bounds.right);
+  expect(bounds.iconBottom).toBeLessThanOrEqual(bounds.top);
   await modeEntry.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Human Mode', exact: true })).toBeFocused();
@@ -114,6 +129,9 @@ test('direct Agent Only links open the invitation and reveal pinned package evid
 test('Agent Only empty state and both mobile interfaces fit a 360px viewport', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.route('**/catalog.json', route => route.fulfill({ json: { ...catalog, scrolls: [generalFixture] } }));
+  await page.goto('./#/submit');
+  const robot = page.getByRole('button', { name: 'Agent Mode', exact: true }).locator('svg');
+  await expect(robot).toBeInViewport({ ratio: 1 });
   await page.goto('./#/catalog');
   await expect(page.getByText('General inspection')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
