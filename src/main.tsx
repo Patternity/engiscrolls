@@ -144,7 +144,7 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
         </div>
         {scroll.package && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
       </div>
-      <p>{scroll.metadata.summary}</p><p className="muted">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
+      <p>{scroll.metadata.summary}</p><p className="muted catalog-author">{scroll.metadata.authors.join(', ')} · @{scroll.entry.owner.login}</p>
       <div className="tags">
         {scroll.metadata.categories.map(tag => <span className="category" key={tag}>{tag}</span>)}
         {scroll.metadata.tags?.map(tag => <span key={tag}>{tag}</span>)}
