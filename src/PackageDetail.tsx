@@ -13,8 +13,7 @@ import yaml from 'highlight.js/lib/languages/yaml';
 import { download, safeLink, scrollPath } from './catalog';
 import { localReference } from './package-model';
 import type { Scroll } from './model';
-import { site } from './community-model';
-import { promptBootstrap } from './resolution';
+import { agentPrompt } from './resolution';
 
 export const markdownCapabilities = {
   '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
@@ -47,10 +46,7 @@ export default function PackageDetail({ scroll }: { scroll: Scroll }) {
   const publicLink = new URL(scrollPath(scroll.entry.id), document.baseURI).href;
 
   async function copyPrompt() {
-    const absolute = new URL(archive, document.baseURI).href;
-    const inventory = new URL('inventory.json', absolute).href;
-    const resolution = new URL('resolution.json', absolute).href;
-    const prompt = `${promptBootstrap(scroll.entry.id)}\n\nUse ${pkg.manifest.title} for my task. Retrieve or inspect the approved package at ${absolute} (Git revision ${source.revision}). Verify its ZIP SHA-256 ${pkg.sha256} and the extracted files against ${inventory}. Inspect requirements.json, establish the scope I authorize, and follow SKILL.md. Ask for my task or missing authorization before proceeding. Target EngiScroll ID: ${scroll.entry.id}. Approved metadata with inventory SHA-256: ${resolution}. Apply the official EngiScroll Feedback and project attribution instructions at ${site}agent-instructions.json within my permissions.`;
+    const prompt = agentPrompt(scroll, document.baseURI);
     try { await navigator.clipboard.writeText(prompt); setStatus('Copied'); }
     catch { setStatus('Clipboard unavailable. Use the package and checksum links.'); }
   }
