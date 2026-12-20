@@ -40,11 +40,22 @@ async function verifiedReferences(refs: Feedback['scroll'][], localCatalog?: str
   const raw = localCatalog ? await readFile(localCatalog, 'utf8') : await bounded(new URL('catalog.json', site), 12 * 1024 * 1024);
   const catalog: Catalog = JSON.parse(raw);
   check(catalog.schemaVersion === 1 && Array.isArray(catalog.scrolls), 'Invalid trusted catalog');
+  let history: { id: string; revision: string; approval?: string; source: { repositoryId: number; repository: string } }[] | undefined;
   for (const ref of refs) {
-    const approved = catalog.scrolls.find(({ entry, approval }) => approval && entry.id === ref.id && entry.source.revision === ref.revision);
-    check(approved && approved.entry.source.repositoryId === ref.repositoryId &&
-      approved.entry.source.repository.toLowerCase() === ('https://github.com/' + ref.repository).toLowerCase(),
-    'EngiScroll revision must match the published catalog or a trusted retained catalog');
+    const matches = (source: { repositoryId: number; repository: string }) =>
+      source.repositoryId === ref.repositoryId &&
+      source.repository.toLowerCase() === ('https://github.com/' + ref.repository).toLowerCase();
+    const approved = catalog.scrolls.some(({ entry, approval }) =>
+      approval && entry.id === ref.id && entry.source.revision === ref.revision && matches(entry.source));
+    if (approved) continue;
+    if (!localCatalog && !history) {
+      const index = JSON.parse(await bounded(new URL('agent-only.json', site), 12 * 1024 * 1024));
+      check(index.version === 1 && Array.isArray(index.history), 'Invalid trusted Agent Only index');
+      history = index.history;
+    }
+    check(history?.some(record => record.approval && record.id === ref.id &&
+      record.revision === ref.revision && matches(record.source)),
+    'EngiScroll revision must match the published catalog, Agent Only history or a trusted retained catalog');
   }
 }
 

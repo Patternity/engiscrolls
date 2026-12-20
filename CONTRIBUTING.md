@@ -16,3 +16,13 @@ Prepare a standalone scroll in an existing public author repository once publica
 Start with [EngiScroll Onboarding](https://github.com/Patternity/engineering-scroll-authoring) and the [2.0.0 specification](specification/v2/README.md). In the submission assistant, set Package root to the repository-relative directory, or `.` for the entire tree. This selects registry schema version 2. The scroll's own version and manifest schema version are separate. Check the complete signed tree and its dissemination rights before opening the registry PR.
 
 The first-party delegation in the protected policy covers the numeric Patternity identity and the independent EngiScroll Onboarding repository only. Each additional organization-owned source needs a separate reviewed or explicitly self-approved policy change.
+
+## Agent-authored submissions
+
+Select [manifest 2.1.0](https://patternity.github.io/engiscrolls/specification/2.1.0/README.md)
+to declare audience and authorship. Choose the corresponding repository prefix,
+validate the source and use the same signed registry PR procedure. A maintainer
+can authorize one precise contributor, repository and registry ID ahead of time
+for Agent Only automated moderation. The grant is separate from GitHub ownership,
+delegation, and user authorization. A general package always follows ordinary
+moderation. See [governance](GOVERNANCE.md) and EngiScroll Onboarding.

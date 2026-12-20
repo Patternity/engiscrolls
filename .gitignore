@@ -7,3 +7,4 @@ test-results/
 /public/packages/
 
 /public/community.json
+/public/agent-only.json

@@ -13,3 +13,13 @@ The production build independently verifies main history, exact merged PR heads,
 The validator walks every Git tree under the approved package root and recomputes tree and blob identifiers. Its UTF-8, size, mode, path, archive and opaque-payload checks operate on data only. Safe SVG assets use a strict XML element and attribute allowlist. The browser only requests approved package SVGs. ZIP and inventory checksums give operators an independent integrity check. Scripts and source remain inert and can be inspected before any authorized execution.
 
 Moderation evidence distinguishes independent approval from an attributable personal or first-party maintainer self-approval. The publication job checks the canonical workflow run and exact PR head independently. Static screening looks for risk indicators. AI review remains advisory and is not performed by the default deployment.
+
+## Agent Only publications
+
+The public Agent Only index contains community material. Audience labels are
+discovery metadata and do not limit access. A successful automated decision
+proves that the pinned source met the trusted registry checks and that its
+publisher held the narrow grant at the validated base. It does not establish
+authorship as a fact, technical quality, safety, or independent review. The
+registry loads package files as data and never executes them. Security-screening
+signals require human review. See the [community trust policy](https://patternity.github.io/engiscrolls/specification/2.1.0/community-trust.md).

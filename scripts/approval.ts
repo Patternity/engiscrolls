@@ -4,7 +4,7 @@ import type { Entry } from '../src/model';
 
 export interface Review { user: Account; state: string; commit_id: string; submitted_at: string }
 export interface Comment { id: number; user: Account; body: string; created_at: string; updated_at: string }
-export type Approval = 'independent' | 'maintainer-self';
+export type Approval = 'independent' | 'maintainer-self' | 'agent-policy';
 
 export interface MergedContribution {
   number: number;
@@ -51,7 +51,7 @@ function matchesPr13Recovery(actor: number, head: string, mergedAt: string, comm
 }
 
 export function classifyApproval(actor: number, merger: number, head: string, mergedAt: string,
-  reviews: Review[], comments: Comment[], contribution?: MergedContribution): Approval {
+  reviews: Review[], comments: Comment[], contribution?: MergedContribution, agentPolicy = false): Approval {
   const decisions = new Map<number, Review>();
   for (const review of [...reviews].sort((a, b) => a.submitted_at.localeCompare(b.submitted_at))) {
     if (review.submitted_at <= mergedAt && ['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(review.state)) {
@@ -60,6 +60,8 @@ export function classifyApproval(actor: number, merger: number, head: string, me
   }
   if ([...decisions.values()].some(review => review.state === 'APPROVED' && review.commit_id === head &&
     review.user.id !== actor && maintainers.has(review.user.id))) return 'independent';
+  if (agentPolicy && maintainers.has(merger) && ![...decisions.values()].some(review =>
+    review.state === 'CHANGES_REQUESTED' && maintainers.has(review.user.id))) return 'agent-policy';
   check(maintainers.has(actor) && actor === merger && (comments.some(comment =>
     comment.user.id === actor && comment.created_at === comment.updated_at && comment.created_at <= mergedAt &&
     comment.body.trim() === `EngiScrolls maintainer self-approval: ${head}`) ||
@@ -90,6 +92,7 @@ export async function verifyTrustedRun(number: number, head: string, mergedAt: s
     run.conclusion === 'success' && run.created_at <= mergedAt &&
     (legacyBootstrapRun || run.pull_requests.some(pull => pull.number === number) || await verifyRunPr(match[1], number)),
   'GitHub run does not match the canonical validator, PR and head');
+  return run.id;
 }
 
 async function verifyRunPr(id: string, number: number) {
@@ -97,4 +100,11 @@ async function verifyRunPr(id: string, number: number) {
   // Cross-repository event runs can omit pull_requests. The trusted job binds
   // its numeric PR in its job name and validates the fetched event head.
   return jobs.jobs.some(job => job.name === `Review PR ${number}` && job.conclusion === 'success');
+}
+
+export async function verifyAgentPolicyJob(run: number, number: number, mergedAt: string) {
+  const { jobs } = await api<{ jobs: { name: string; conclusion: string; completed_at: string }[] }>(
+    `${repo}/actions/runs/${run}/jobs`);
+  return jobs.some(job => job.name === `Agent policy PR ${number}` &&
+    job.conclusion === 'success' && Boolean(job.completed_at) && job.completed_at <= mergedAt);
 }

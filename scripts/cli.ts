@@ -1,11 +1,16 @@
-import { readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
+import { appendFile, readFile, mkdir, writeFile, rename, rm } from 'node:fs/promises';
 import { api, check, repo, shaPattern, type Account } from './github';
 import { canSelfPublish, contribution, git, manifestPath, readEntry } from './policy';
-import type { Entry } from '../src/model';
+import type { Entry, Scroll } from '../src/model';
 import { makeCatalog, resolveScroll } from './build-catalog';
 import { verifyCommit } from './verify-signatures';
 
-import { classifyApproval, verifyTrustedRun, type Approval, type Comment, type Review } from './approval';
+import { classifyApproval, verifyAgentPolicyJob, verifyTrustedRun, type Approval, type Comment, type Review } from './approval';
+
+import { agentGrant, agentGrantsAt, eligibleAgentPublication } from './agent-policy';
+import { agentOnlyIndex, publicationValidation } from '../src/agent-catalog';
+
+type PublicationEvidence = { kind: Approval; link: string; actor: number; base: string; epoch: number };
 
 const initialDirectCommits = new Set(['40e3025c68936fcd3387f46c7fa1e441c64cf402', '438aa137ab3ed22ef09d77588202a6bd0177821a']);
 const bootstrap = '24ece30a0db05dd4fea28de8c9d44c369924520e';
@@ -22,10 +27,11 @@ interface Pull {
 async function validatePull(base: string, head: string, actor: number, sources = true) {
   const result = contribution(base, head, actor);
   for (const commit of result.commits) await verifyCommit(repo, commit, actor);
+  const candidates: Awaited<ReturnType<typeof resolveScroll>>[] = [];
   if (sources) {
-    for (const entry of result.entries) await resolveScroll(entry, actor);
+    for (const entry of result.entries) candidates.push(await resolveScroll(entry, actor));
   }
-  return result;
+  return { ...result, candidates };
 }
 
 async function validateEvent() {
@@ -37,9 +43,13 @@ async function validateEvent() {
   check(pull.base.ref === 'main' && pull.base.repo.full_name.toLowerCase() === 'patternity/engiscrolls', 'Unexpected target');
   git('fetch', '--no-tags', '--filter=blob:limit=17k', 'origin', `refs/pull/${pull.number}/head`);
   check(git('rev-parse', 'FETCH_HEAD').trim() === pull.head.sha, 'Pull request changed during validation');
-  await validatePull(pull.base.sha, pull.head.sha, pull.user.id);
+  const validated = await validatePull(pull.base.sha, pull.head.sha, pull.user.id);
   const fresh = await api<Pull>(`${repo}/pulls/${pull.number}`);
   check(fresh.head.sha === pull.head.sha && fresh.base.sha === pull.base.sha, 'Pull request moved during validation');
+  const [candidate] = validated.candidates;
+  const eligible = validated.paths.length === 1 && validated.candidates.length === 1 &&
+    eligibleAgentPublication(candidate, pull.user.id, agentGrantsAt(pull.base.sha));
+  if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `agent_eligible=${eligible}\n`);
 }
 
 async function approval(merged: string, base: string, head: string, paths: string[]) {
@@ -53,27 +63,31 @@ async function approval(merged: string, base: string, head: string, paths: strin
     api<Comment[]>(`${repo}/issues/${pull.number}/comments?per_page=100`),
   ]);
   check(detail.merged_by && detail.merged_at && reviews.length < 100 && comments.length < 100, 'Incomplete merge evidence');
-  await verifyTrustedRun(pull.number, head, detail.merged_at);
+  const run = await verifyTrustedRun(pull.number, head, detail.merged_at);
   git('merge-base', '--is-ancestor', base, head);
   check(git('rev-parse', `${head}^{tree}`).trim() === git('rev-parse', `${merged}^{tree}`).trim(), 'Merged tree differs from validated head');
   const validated = await validatePull(base, head, pull.user.id, false);
   for (const path of paths) {
     check(validated.paths.includes(path), 'Merge introduced a manifest change outside the reviewed diff');
   }
+  const agentPolicy = validated.paths.length === 1 && validated.entries.length === 1 &&
+    Boolean(agentGrant(validated.entries[0], pull.user.id, agentGrantsAt(base))) &&
+    await verifyAgentPolicyJob(run, pull.number, detail.merged_at);
   const kind = classifyApproval(pull.user.id, detail.merged_by.id, head, detail.merged_at, reviews, comments,
-    { number: pull.number, base, merge: merged, paths, entries: validated.entries });
+    { number: pull.number, base, merge: merged, paths, entries: validated.entries }, agentPolicy);
   if (kind === 'maintainer-self') {
     check(canSelfPublish(pull.user.id, paths), 'Self-publication is limited to the maintainer’s personal namespace and first-party registry entries');
   }
-  return { kind, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
+  return { kind, actor: pull.user.id, base, link: `https://github.com/Patternity/engiscrolls/pull/${pull.number}` };
 }
 
 async function verifyMain(head: string) {
   check(shaPattern.test(head), 'Invalid publication SHA');
   git('merge-base', '--is-ancestor', bootstrap, head);
   const history = git('rev-list', '--first-parent', '--parents', '--reverse', `${bootstrap}..${head}`).trim();
-  const evidence = new Map<string, { kind: Approval; link: string }>();
-  const revisions = new Map<string, Entry>();
+  const evidence = new Map<string, PublicationEvidence>();
+  const revisions = new Map<string, { entry: Entry; evidence: PublicationEvidence }>();
+  let epoch = 0;
   await verifyCommit(repo, bootstrap, 49353940);
   if (!history) return { evidence, revisions };
   for (const row of history.split('\n')) {
@@ -86,12 +100,12 @@ async function verifyMain(head: string) {
       continue;
     }
     await verifyCommit(repo, merged, 'github-merge');
-    const link = await approval(merged, base, second, paths);
+    const link = { ...await approval(merged, base, second, paths), epoch: paths.length ? ++epoch : epoch };
     for (const path of paths) {
       evidence.set(path, link);
       if (git('ls-tree', merged, '--', path).trim()) {
         const entry = readEntry(merged, path);
-        if (entry.schemaVersion === 2) revisions.set(entry.id + '@' + entry.source.revision, entry);
+        if (entry.schemaVersion === 2) revisions.set(entry.id + '@' + entry.source.revision, { entry, evidence: link });
       }
     }
   }
@@ -109,23 +123,35 @@ async function catalog() {
   const publishing = process.env.ENGISCROLLS_PUBLISH === 'true';
   const verified = publishing ? await verifyMain(head) : undefined;
   await rm('public/packages', { recursive: true, force: true });
+  async function load(entry: Entry, proof?: PublicationEvidence): Promise<Scroll> {
+    const { signerAccount, screeningFlags, ...scroll } = await resolveScroll(entry, undefined, true);
+    if (proof?.kind === 'agent-policy') {
+      check(eligibleAgentPublication({ ...scroll, signerAccount, screeningFlags }, proof.actor, agentGrantsAt(proof.base)),
+        'Independent publication-time agent policy verification failed');
+    }
+    return { ...scroll, approval: proof?.link, approvalType: proof?.kind, epoch: proof?.epoch,
+      validation: publicationValidation(proof?.kind) };
+  }
   const result = await makeCatalog(entries, async entry => {
-    const approvalLink = verified?.evidence.get(`manifest/${entry.id}.json`);
-    check(!publishing || approvalLink, 'Missing publication evidence for registry entry');
-    return { ...await resolveScroll(entry, undefined, true), approval: approvalLink?.link, approvalType: approvalLink?.kind };
+    const proof = verified?.evidence.get(`manifest/${entry.id}.json`);
+    check(!publishing || proof, 'Missing publication evidence for registry entry');
+    return load(entry, proof);
   });
   const active = new Map(entries.map(entry => [entry.id, entry.source.revision]));
-  for (const entry of verified?.revisions.values() ?? []) {
+  const historical: Scroll[] = [];
+  for (const { entry, evidence } of verified?.revisions.values() ?? []) {
     if (!active.has(entry.id) || active.get(entry.id) === entry.source.revision) continue;
     try {
-      await resolveScroll(entry, undefined, true);
-    } catch {
+      historical.push(await load(entry, evidence));
+    } catch (error) {
+      if (evidence.kind === 'agent-policy') throw error;
       console.warn(`Historical package unavailable: ${entry.id} @ ${entry.source.revision}`);
     }
   }
   await mkdir('public', { recursive: true });
   await writeFile('public/catalog.json.tmp', JSON.stringify(result) + '\n');
   await rename('public/catalog.json.tmp', 'public/catalog.json');
+  await writeFile('public/agent-only.json', JSON.stringify(agentOnlyIndex(result, historical)) + '\n');
 }
 
 const action = process.argv[2];

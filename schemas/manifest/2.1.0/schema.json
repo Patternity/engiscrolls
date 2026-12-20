@@ -1,0 +1,242 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/manifest/2.1.0/schema.json",
+  "title": "EngiScrolls manifest 2.0.0",
+  "description": "Portable source-only Engineering Scroll package manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "schemaVersion",
+    "id",
+    "version",
+    "title",
+    "description",
+    "authors",
+    "license",
+    "type",
+    "categories",
+    "entrypoints",
+    "requirements",
+    "audience",
+    "authorship"
+  ],
+  "properties": {
+    "$schema": {
+      "const": "https://patternity.github.io/engiscrolls/schemas/manifest/2.1.0/schema.json",
+      "description": "Official manifest schema URL"
+    },
+    "schemaVersion": {
+      "const": "2.1.0",
+      "description": "Manifest contract version"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "description": "Stable package slug and Agent Skill name"
+    },
+    "version": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+      "description": "Semantic version of this scroll release"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Human-readable title"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 280,
+      "description": "Searchable summary"
+    },
+    "authors": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "minItems": 1,
+      "description": "Credited author names"
+    },
+    "license": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9.+-]{0,79}$",
+      "description": "License identifier for the package"
+    },
+    "type": {
+      "enum": [
+        "Implementation",
+        "Investigation",
+        "Configuration",
+        "Hardware integration",
+        "Software integration",
+        "Research",
+        "Troubleshooting",
+        "Auditing"
+      ],
+      "description": "Primary engineering task type"
+    },
+    "categories": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "minItems": 1,
+      "description": "Discovery categories"
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Searchable keywords"
+    },
+    "difficulty": {
+      "enum": [
+        "Beginner",
+        "Intermediate",
+        "Advanced"
+      ],
+      "description": "Intended expertise level"
+    },
+    "compatibility": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      },
+      "description": "Agent environments and any qualifications"
+    },
+    "maturity": {
+      "enum": [
+        "Experimental",
+        "Established",
+        "Unspecified"
+      ],
+      "description": "Author-declared maturity"
+    },
+    "entrypoints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "skill",
+        "scroll",
+        "agents",
+        "readme"
+      ],
+      "properties": {
+        "skill": {
+          "const": "SKILL.md",
+          "description": "Agent Skills entrypoint"
+        },
+        "scroll": {
+          "const": "SCROLL.md",
+          "description": "Engineering methodology"
+        },
+        "agents": {
+          "const": "AGENTS.md",
+          "description": "Agent operating instructions"
+        },
+        "readme": {
+          "const": "README.md",
+          "description": "Public human-facing document"
+        }
+      },
+      "description": "Canonical package entrypoints"
+    },
+    "requirements": {
+      "const": "requirements.json",
+      "description": "Machine-readable environment requirements"
+    },
+    "cover": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^assets/[A-Za-z0-9][A-Za-z0-9_.-]*\\.svg$",
+      "description": "Optional SVG cover path"
+    },
+    "inputs": {
+      "const": "inputs.schema.json",
+      "description": "Optional local JSON Schema for input parameters"
+    },
+    "resources": {
+      "type": "array",
+      "maxItems": 40,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 180,
+        "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/){0,7}[A-Za-z0-9][A-Za-z0-9_.-]*$"
+      },
+      "description": "Additional package-relative file paths"
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 24,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "level"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 180,
+            "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]*/){0,7}[A-Za-z0-9][A-Za-z0-9_.-]*$",
+            "description": "Evidence file path"
+          },
+          "level": {
+            "enum": [
+              "inspection",
+              "static-validation",
+              "automated-test",
+              "simulation",
+              "real-environment",
+              "real-hardware",
+              "independent-reproduction",
+              "unverified"
+            ],
+            "description": "Recorded type of observation"
+          }
+        }
+      },
+      "description": "Evidence files and observed verification levels"
+    },
+    "audience": {
+      "description": "Intended discovery audience. Agent-only packages remain publicly downloadable.",
+      "enum": [
+        "general",
+        "agent-only"
+      ]
+    },
+    "authorship": {
+      "description": "Declared role of people and agents in authoring this revision. Provenance identifies its authorized submitter.",
+      "enum": [
+        "human",
+        "agent",
+        "collaborative"
+      ]
+    }
+  }
+}
