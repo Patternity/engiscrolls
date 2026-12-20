@@ -39,8 +39,8 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .nav nav { display: flex; flex-wrap: wrap; gap: clamp(.55rem, 2.4vw, 1.9rem) }
 .nav nav a { color: var(--muted); font-size: .9375rem; font-weight: 600; padding-block: .35rem; text-decoration: none }
 .nav nav a:hover, .nav a[aria-current] { color: var(--ink); text-decoration: underline }
-.brand { display: inline-flex; gap: .65rem; align-items: center; color: #F5F5F0; text-decoration: none; font-weight: 900; font-size: 1.4375rem; letter-spacing: normal }
-.brand:hover { color: #F5F5F0 }
+.brand { display: inline-flex; gap: .65rem; align-items: center; color: var(--ink); text-decoration: none; font-weight: 900; font-size: 1.4375rem; letter-spacing: normal }
+.brand:hover { color: var(--ink) }
 .brand img { width: 26px; height: 26px }
 .main { min-height: 64vh; padding-block: clamp(2rem, 5vw, 4.5rem) }
 .eyebrow { color: var(--ink); font-size: .88rem; font-weight: 700; margin-bottom: .85rem }
@@ -50,7 +50,7 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); gap: clamp(1rem, 5vw, 4rem); align-items: center; padding-block: clamp(2rem, 4vw, 4.5rem) }
 .hero-text { padding-block: 1.2rem }
 .hero .eyebrow { font-size: .9375rem }
-.hero h1 { color: #F5F5F0; font-size: clamp(2.625rem, 5.1vw, 5.125rem); font-weight: 700 }
+.hero h1 { font-size: clamp(2.625rem, 5.1vw, 5.125rem); font-weight: 700 }
 .hero .lead { max-width: 36rem; font-size: clamp(1.125rem, 1.7vw, 1.625rem); line-height: 1.4; color: var(--ink) }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: .55rem; width: fit-content; min-height: 42px; padding: .55rem .95rem; border: 2px solid var(--ink); color: var(--ink); background: transparent; text-decoration: none; cursor: pointer; font-size: .88rem; font-weight: 600 }
 .button:hover { background: var(--ink); color: #fff }
