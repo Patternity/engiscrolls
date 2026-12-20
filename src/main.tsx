@@ -41,8 +41,70 @@ function Copy({ value, label }: { value: string; label: string }) {
 }
 
 function Home() {
+  const hero = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!hero.current) return;
+    const element = hero.current;
+    const motion = window.matchMedia('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)');
+    let frame = 0;
+    let previousTime = 0;
+    let x = 0;
+    let y = 0;
+    let targetX = 0;
+    let targetY = 0;
+
+    function animate(time: number) {
+      frame = 0;
+      const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
+      const easing = 1 - Math.exp(-elapsed / 180);
+      x += (targetX - x) * easing;
+      y += (targetY - y) * easing;
+      const moving = Math.abs(targetX - x) > .05 || Math.abs(targetY - y) > .05;
+      if (!moving) {
+        x = targetX;
+        y = targetY;
+      }
+      element.style.setProperty('--hero-x', x + 'px');
+      element.style.setProperty('--hero-y', y + 'px');
+      previousTime = moving ? time : 0;
+      if (moving) frame = requestAnimationFrame(animate);
+    }
+
+    function aim(event: PointerEvent) {
+      if (!motion.matches || event.pointerType !== 'mouse') return;
+      const bounds = element.getBoundingClientRect();
+      targetX = ((event.clientX - bounds.left) / bounds.width - .5) * 36;
+      targetY = ((event.clientY - bounds.top) / bounds.height - .5) * 24;
+      if (!frame) frame = requestAnimationFrame(animate);
+    }
+
+    function release() {
+      if (!motion.matches) return;
+      targetX = targetY = 0;
+      if (!frame && (x || y)) frame = requestAnimationFrame(animate);
+    }
+
+    function reset() {
+      cancelAnimationFrame(frame);
+      frame = previousTime = x = y = targetX = targetY = 0;
+      element.style.removeProperty('--hero-x');
+      element.style.removeProperty('--hero-y');
+    }
+
+    element.addEventListener('pointermove', aim, { passive: true });
+    element.addEventListener('pointerleave', release);
+    motion.addEventListener('change', reset);
+    return () => {
+      element.removeEventListener('pointermove', aim);
+      element.removeEventListener('pointerleave', release);
+      motion.removeEventListener('change', reset);
+      reset();
+    };
+  }, []);
+
   return <>
-    <section className="hero">
+    <section className="hero" ref={hero}>
       <div className="hero-text">
         <p className="eyebrow">Patternity · Open registry</p>
         <h1>Engineering knowledge<br/>built to be reused.</h1>
