@@ -36,26 +36,51 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   expect(errors).toEqual([]);
 });
 
-test('hash navigation and browser history open each page at the top', async ({ page }) => {
+test('new routes start at the top and browser history restores each scroll position', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 500 });
   await page.goto('./#/specification');
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  async function expectTop() {
+  async function expectScroll(y: number) {
     await expect(page.getByRole('main')).toBeFocused();
     expect(await page.evaluate(() => new Promise<number>(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY)))))).toBe(0);
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.scrollY)))))).toBe(y);
   }
   await page.evaluate(() => window.scrollTo(0, 250));
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  await nav.getByRole('link', { name: 'Community Projects' }).evaluate(link => (link as HTMLAnchorElement).click());
-  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
-  await expectTop();
+  expect(await page.evaluate(() => window.scrollY)).toBe(250);
+  await nav.getByRole('link', { name: 'About' }).evaluate(link => (link as HTMLAnchorElement).click());
+  await expect(page.getByRole('heading', { name: 'About EngiScrolls' })).toBeVisible();
+  await expectScroll(0);
+  await page.evaluate(() => window.scrollTo(0, 140));
+  expect(await page.evaluate(() => window.scrollY)).toBe(140);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'EngiScroll Specification' })).toBeVisible();
-  await expectTop();
+  await expectScroll(250);
   await page.goForward();
-  await expect(page.getByRole('heading', { name: 'Community Projects' })).toBeVisible();
-  await expectTop();
+  await expect(page.getByRole('heading', { name: 'About EngiScrolls' })).toBeVisible();
+  await expectScroll(140);
+  await nav.getByRole('link', { name: 'Specification' }).evaluate(link => (link as HTMLAnchorElement).click());
+  await expect(page.getByRole('heading', { name: 'EngiScroll Specification' })).toBeVisible();
+  await expectScroll(0);
+});
+
+test('returning to the catalog restores the results pane position', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 900 });
+  const fixtures = Array.from({ length: 10 }, (_, index) => ({
+    ...scroll,
+    entry: { ...scroll.entry, id: `123/item-${index}` },
+    metadata: { ...scroll.metadata, title: `Fixture ${index}` },
+  }));
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: fixtures } }));
+  await page.goto('./#/catalog');
+  const results = page.getByRole('region', { name: 'Catalog results' });
+  await expect(results.locator('.result')).toHaveCount(fixtures.length);
+  await results.evaluate(el => { el.scrollTop = 320; });
+  expect(await results.evaluate(el => el.scrollTop)).toBe(320);
+  await page.getByRole('navigation').getByRole('link', { name: 'About' }).evaluate(link => (link as HTMLAnchorElement).click());
+  await expect(page.getByRole('heading', { name: 'About EngiScrolls' })).toBeVisible();
+  await page.goBack();
+  await expect(results.locator('.result')).toHaveCount(fixtures.length);
+  expect(await results.evaluate(el => el.scrollTop)).toBe(320);
 });
 
 test('approved detail via isolated fixture, search, filters, sorting, exact copy/download and safe Markdown', async ({ page, context }) => {
