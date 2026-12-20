@@ -219,8 +219,8 @@ footer a { color: #fff }
 }
 
 body { overflow-x: clip }
-.hero::before { z-index: -2 }
-.hero::after {
+.engineering-grid::before { z-index: -2 }
+.engineering-grid::after {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -259,7 +259,7 @@ body { overflow-x: clip }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero::after { background-position: 0 0 }
+  .engineering-grid::after { background-position: 0 0 }
   .blueprint::before { animation: none; content: none }
   .diagram { transform: none }
 }
