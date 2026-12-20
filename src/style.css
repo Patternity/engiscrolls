@@ -324,7 +324,18 @@ body { overflow-x: clip }
 
 .repository-stars { display: inline-block; margin-inline-start: .65rem; font-size: .875rem; font-weight: 500; color: var(--muted) }
 
-.site-header .mode-switch { font-size: .8125rem; min-height: 36px }
+.mode-easter-egg {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 32px;
+  min-height: 44px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mode-easter-egg:hover, .mode-easter-egg:focus-visible { color: var(--ink) }
 .site-header .nav:not(:has(.nav-submit)) .mode-switch { margin-left: auto }
 @media (min-width: 761px) and (max-width: 1080px) {
   .site-header .nav { gap: .85rem }

@@ -47,7 +47,12 @@ test('audience isolation, shared controls, terminal filters and persistence', as
   await expect(page.getByRole('combobox', { name: 'Sort' })).toHaveValue('popular');
   await page.getByRole('searchbox').fill('inspection');
   await page.getByRole('combobox', { name: 'Sort' }).selectOption('updated');
-  await page.getByRole('button', { name: 'Agent Mode', exact: true }).click();
+  const modeEntry = page.getByRole('button', { name: 'Agent Mode', exact: true });
+  await expect(modeEntry).toHaveText('');
+  await expect(modeEntry.locator('svg')).toBeVisible();
+  await modeEntry.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Human Mode', exact: true })).toBeFocused();
   await expect(page).toHaveURL(/#\/catalog$/);
   await expect(page.getByRole('searchbox')).toHaveValue('inspection');
   await expect(page.getByRole('combobox', { name: 'Sort' })).toHaveValue('updated');

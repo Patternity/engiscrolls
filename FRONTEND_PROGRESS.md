@@ -28,3 +28,8 @@
 - Ten screenshots, including two live baseline captures, are retained in docs/frontend-review. The populated Agent Only screenshot uses an isolated fixture.
 - Local demo: http://127.0.0.1:4257/engiscrolls/#/catalog. If the temporary server or files are gone, run the three preparation and server commands in FRONTEND_SOCIAL_EXPERIENCE_REPORT.md.
 - Exact continuation: review the draft PR and screenshots. Make any requested design adjustments on the same branch, rerun the documented tests, and wait for explicit design acceptance before merging or deploying. No production changes were made by this branch.
+
+## Robot entry refinement
+- Human Mode now uses a small robot icon without a visible label for Agent Mode. The accessible name, keyboard focus, and terminal exit control are retained.
+- Refreshed the Human review screenshots. Build, 29 unit tests, and all 15 local demo browser tests passed.
+- Continue design review in draft PR #37. No production deployment until acceptance.

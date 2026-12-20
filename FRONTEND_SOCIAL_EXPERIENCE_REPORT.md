@@ -29,8 +29,9 @@ history, signatures or package bytes.
 ## Presentation and state
 
 The Human interface retains the original palette, General Sans, navigation,
-orange grid, card design and interaction layout. The sort list, repository
-star links and mode control are integrated without a theme change.
+orange grid, card design and interaction layout. The sort list and repository star links are integrated without a theme
+change. An understated robot icon opens Agent Mode from the shared header.
+The icon has an accessible name and keyboard focus.
 
 Agent Mode uses a separate shell, monochrome monospace typography, a
 directory with a facet rail and compact rows, an explicit status strip,
