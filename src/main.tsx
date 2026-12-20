@@ -53,11 +53,22 @@ function Home() {
     let y = 0;
     let targetX = 0;
     let targetY = 0;
+    let gridX = 0;
+    let gridY = 0;
+    let directionX = 0;
+    let directionY = 0;
+    let driftSpeed = 0;
+    let drifting = false;
+    let pointer: { x: number; y: number } | undefined;
 
     function animate(time: number) {
       frame = 0;
       const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
       const easing = 1 - Math.exp(-elapsed / 180);
+      driftSpeed += ((drifting ? .006 : 0) - driftSpeed) * easing;
+      // The grid repeats every 128px, so wrapping is visually continuous.
+      gridX = (gridX + directionX * driftSpeed * elapsed) % 128;
+      gridY = (gridY + directionY * driftSpeed * elapsed) % 128;
       x += (targetX - x) * easing;
       y += (targetY - y) * easing;
       const moving = Math.abs(targetX - x) > .05 || Math.abs(targetY - y) > .05;
@@ -67,12 +78,26 @@ function Home() {
       }
       element.style.setProperty('--hero-x', x + 'px');
       element.style.setProperty('--hero-y', y + 'px');
-      previousTime = moving ? time : 0;
-      if (moving) frame = requestAnimationFrame(animate);
+      element.style.setProperty('--grid-x', (gridX + x) + 'px');
+      element.style.setProperty('--grid-y', (gridY + y) + 'px');
+      const active = moving || drifting || driftSpeed > .0001;
+      previousTime = active ? time : 0;
+      if (active) frame = requestAnimationFrame(animate);
     }
 
     function aim(event: PointerEvent) {
       if (!motion.matches || event.pointerType !== 'mouse') return;
+      if (pointer) {
+        const dx = event.clientX - pointer.x;
+        const dy = event.clientY - pointer.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= 2) {
+          directionX = dx / distance;
+          directionY = dy / distance;
+        }
+      }
+      pointer = { x: event.clientX, y: event.clientY };
+      drifting = false;
       const bounds = element.getBoundingClientRect();
       targetX = ((event.clientX - bounds.left) / bounds.width - .5) * 36;
       targetY = ((event.clientY - bounds.top) / bounds.height - .5) * 24;
@@ -81,13 +106,23 @@ function Home() {
 
     function release() {
       if (!motion.matches) return;
-      targetX = targetY = 0;
-      if (!frame && (x || y)) frame = requestAnimationFrame(animate);
+      pointer = undefined;
+      drifting = directionX !== 0 || directionY !== 0;
+      if (drifting) {
+        targetX = x;
+        targetY = y;
+        if (!frame) frame = requestAnimationFrame(animate);
+      }
     }
 
     function reset() {
       cancelAnimationFrame(frame);
       frame = previousTime = x = y = targetX = targetY = 0;
+      gridX = gridY = directionX = directionY = driftSpeed = 0;
+      drifting = false;
+      pointer = undefined;
+      element.style.removeProperty('--grid-x');
+      element.style.removeProperty('--grid-y');
       element.style.removeProperty('--hero-x');
       element.style.removeProperty('--hero-y');
     }

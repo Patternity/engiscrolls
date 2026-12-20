@@ -8,8 +8,9 @@
   --blue: #48b9f5;
   --lime: #c5f33b;
   --line: #cecfc7;
+  --sans: Arial, Helvetica, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font: 16px/1.5 Arial, Helvetica, sans-serif;
+  font: 16px/1.5 var(--sans);
   background: var(--bg);
   color: var(--ink);
 }
@@ -25,8 +26,8 @@ input::placeholder { color: #656565 }
 button:disabled, input:disabled { opacity: .7 }
 label { display: grid; gap: .35rem; min-width: 0; color: var(--ink); font-size: .88rem }
 h1, h2, p { margin-top: 0 }
-h1 { margin-bottom: .8rem; font: 800 clamp(2.5rem, 5.1vw, 5.1rem)/.98 Arial, Helvetica, sans-serif; letter-spacing: -.065em; text-wrap: balance }
-h2 { font: 750 clamp(1.35rem, 2vw, 1.9rem)/1.15 Arial, Helvetica, sans-serif; letter-spacing: -.045em }
+h1 { margin-bottom: .8rem; font: 800 clamp(2.5rem, 5.1vw, 5.1rem)/.98 var(--sans); letter-spacing: -.065em; text-wrap: balance }
+h2 { font: 750 clamp(1.35rem, 2vw, 1.9rem)/1.15 var(--sans); letter-spacing: -.045em }
 p, li { color: var(--muted) }
 code, pre { font-family: var(--mono); overflow-wrap: anywhere }
 pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px solid var(--line) }
@@ -36,9 +37,10 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .nav { min-height: 76px; justify-content: flex-start; gap: clamp(1rem, 4vw, 4rem) }
 .nav-submit { margin-left: auto }
 .nav nav { display: flex; flex-wrap: wrap; gap: clamp(.55rem, 2.4vw, 1.9rem) }
-.nav nav a { color: var(--muted); font-size: .92rem; padding-block: .35rem; text-decoration: none }
+.nav nav a { color: var(--muted); font-size: .9375rem; font-weight: 600; padding-block: .35rem; text-decoration: none }
 .nav nav a:hover, .nav a[aria-current] { color: var(--ink); text-decoration: underline }
-.brand { display: inline-flex; gap: .65rem; align-items: center; color: var(--ink); text-decoration: none; font-weight: 850; font-size: 1.35rem; letter-spacing: -.045em }
+.brand { display: inline-flex; gap: .65rem; align-items: center; color: #F5F5F0; text-decoration: none; font-weight: 900; font-size: 1.4375rem; letter-spacing: normal }
+.brand:hover { color: #F5F5F0 }
 .brand img { width: 26px; height: 26px }
 .main { min-height: 64vh; padding-block: clamp(2rem, 5vw, 4.5rem) }
 .eyebrow { color: var(--ink); font-size: .88rem; font-weight: 700; margin-bottom: .85rem }
@@ -47,8 +49,9 @@ pre { white-space: pre-wrap; background: #f9f9f6; padding: 1rem; border: 1px sol
 .page-heading h1 { font-size: clamp(2.4rem, 5vw, 3.8rem) }
 .hero { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); gap: clamp(1rem, 5vw, 4rem); align-items: center; padding-block: clamp(2rem, 4vw, 4.5rem) }
 .hero-text { padding-block: 1.2rem }
-
-.hero .lead { max-width: 36rem; font-size: clamp(1.1rem, 1.65vw, 1.6rem); color: var(--ink) }
+.hero .eyebrow { font-size: .9375rem }
+.hero h1 { color: #F5F5F0; font-size: clamp(2.625rem, 5.1vw, 5.125rem); font-weight: 700 }
+.hero .lead { max-width: 36rem; font-size: clamp(1.125rem, 1.7vw, 1.625rem); line-height: 1.4; color: var(--ink) }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: .55rem; width: fit-content; min-height: 42px; padding: .55rem .95rem; border: 2px solid var(--ink); color: var(--ink); background: transparent; text-decoration: none; cursor: pointer; font-size: .88rem; font-weight: 600 }
 .button:hover { background: var(--ink); color: #fff }
 .button.primary, .nav-submit { background: var(--ink); color: #fff; border-color: var(--ink) }
@@ -188,7 +191,7 @@ body { overflow-x: clip }
     linear-gradient(#52260720 1px, transparent 1px),
     linear-gradient(90deg, #52260720 1px, transparent 1px);
   background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
-  background-position: var(--hero-x, 0px) var(--hero-y, 0px);
+  background-position: var(--grid-x, 0px) var(--grid-y, 0px);
   mask-image: radial-gradient(ellipse at 74% 44%, #000 14%, #000b 45%, transparent 90%);
 }
 
