@@ -21,7 +21,7 @@ test('public navigation, catalog controls, empty detail refresh and templates', 
   if (realPublished) await expect(page.getByRole('link', { name: 'EngiScroll Onboarding', exact: true })).toBeVisible();
   else await expect(page.getByRole('heading', { name: 'The registry is open' })).toBeVisible();
   await page.getByRole('searchbox').fill('network');
-  await page.getByLabel('EngiScroll type').selectOption('Research');
+  await page.getByRole('checkbox', { name: 'Research' }).check();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(page.getByRole('searchbox')).toHaveValue('');
   await page.goto('./#/scroll/123/unpublished');
@@ -45,8 +45,16 @@ test('approved detail via isolated fixture, search, filters, sorting, exact copy
   await expect(page.getByRole('link', { name: 'Another fixture' })).toBeVisible();
   await page.getByLabel('Sort').selectOption('title-desc');
   await expect(page.locator('.result h2').first()).toHaveText('Demo Fixture');
-  await page.getByRole('combobox', { name: /^Platform/ }).selectOption('Linux');
+  await page.getByRole('checkbox', { name: 'Linux' }).check();
   await expect(page.getByRole('link', { name: 'Another fixture' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Windows' }).check();
+  await expect(page.getByRole('link', { name: 'Another fixture' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demo Fixture' })).toBeVisible();
+  const typeFilters = page.getByRole('group', { name: 'EngiScroll type' });
+  await typeFilters.getByRole('button', { name: 'Show 4 more' }).click();
+  await expect(typeFilters.getByRole('checkbox', { name: 'Auditing' })).toBeVisible();
+  await typeFilters.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(typeFilters.getByRole('checkbox', { name: 'Auditing' })).toHaveCount(0);
   await page.getByRole('searchbox').fill('xyz');
   await expect(page.getByRole('heading', { name: 'No matching EngiScrolls' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();

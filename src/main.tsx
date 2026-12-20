@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'rea
 import Markdown from 'react-markdown';
 import { AuthorProfile, CommunityProjects, ScrollCommunity, useCommunity } from './Community';
 import type { CommunitySnapshot } from './community-model';
-import { defaults, download, filterScrolls, safeLink, scrollPath, type Filters } from './catalog';
+import { defaults, download, facetValues, filterScrolls, safeLink, scrollPath, type Facet } from './catalog';
 import type { SourceInput } from './submit';
 import { agentPrompt } from './resolution';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll } from './model';
@@ -174,15 +174,22 @@ function Home() {
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
 function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void }) {
   const [filters, setFilters] = useState(defaults);
+  const [expanded, setExpanded] = useState<Facet[]>([]);
   const items = state.status === 'ready' ? state.data.scrolls : [];
   const visible = filterScrolls(items, filters);
-  const options = {
-    category: [...initialCategories, ...items.flatMap(item => item.metadata.categories)],
-    platform: items.flatMap(item => item.metadata.platforms ?? []),
-    difficulty: ['Beginner', 'Intermediate', 'Advanced'],
-    type: ['Implementation', 'Investigation', 'Configuration', 'Hardware integration', 'Software integration', 'Research', 'Troubleshooting', 'Auditing'],
-  };
-  function update(key: keyof Filters, value: string) { setFilters(previous => ({ ...previous, [key]: value })); }
+  const groups: { key: Facet; label: string; options: string[] }[] = [
+    { key: 'type', label: 'EngiScroll type', options: ['Implementation', 'Hardware integration', 'Troubleshooting', 'Research', 'Investigation', 'Configuration', 'Software integration', 'Auditing'] },
+    { key: 'platform', label: 'Platform', options: items.flatMap(item => facetValues(item, 'platform')) },
+    { key: 'difficulty', label: 'Difficulty', options: ['Beginner', 'Intermediate', 'Advanced'] },
+    { key: 'category', label: 'Category', options: [...initialCategories, ...items.flatMap(item => facetValues(item, 'category'))] },
+  ];
+  function update(key: 'query' | 'sort', value: string) { setFilters(previous => ({ ...previous, [key]: value })); }
+  function toggle(key: Facet, value: string) {
+    setFilters(previous => ({
+      ...previous,
+      [key]: previous[key].includes(value) ? previous[key].filter(item => item !== value) : [...previous[key], value],
+    }));
+  }
   return <>
     <section className="catalog-intro">
       <div className="catalog-title">
@@ -196,15 +203,43 @@ function CatalogPage({ state, retry }: { state: CatalogState; retry: () => void 
     </section>
     <div className="catalog-layout">
       <aside className="filters" aria-label="Catalog filters">
-        {(Object.keys(options) as (keyof typeof options)[]).map(key => <label key={key} htmlFor={'filter-' + key}><span>{key === 'type' ? 'EngiScroll type' : key[0].toUpperCase() + key.slice(1)}</span>
-          <select id={'filter-' + key} value={filters[key]} onChange={event => update(key, event.target.value)}>
-            <option value="">All</option>{[...new Set(options[key])].sort().map(option => <option key={option}>{option}</option>)}
-          </select></label>)}
+        {groups.map(({ key, label, options }) => {
+          const values = [...new Set(options)];
+          const matches = filterScrolls(items, { ...filters, [key]: [] });
+          const counts = new Map<string, number>();
+          const totals = new Map<string, number>();
+          for (const item of items) {
+            for (const value of new Set(facetValues(item, key))) totals.set(value, (totals.get(value) ?? 0) + 1);
+          }
+          for (const item of matches) {
+            for (const value of new Set(facetValues(item, key))) counts.set(value, (counts.get(value) ?? 0) + 1);
+          }
+          if (key === 'category' || key === 'platform') {
+            values.sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || a.localeCompare(b));
+          }
+          const open = expanded.includes(key);
+          const shown = values.filter((value, index) => open || index < 4 || filters[key].includes(value));
+          if (!values.length) return null;
+          return <fieldset key={key} className="facet">
+            <legend>{label}</legend>
+            <div className="facet-options" id={'filter-' + key}>
+              {shown.map(value => <label key={value} className="facet-option">
+                <input type="checkbox" checked={filters[key].includes(value)} onChange={() => toggle(key, value)}/>
+                <span>{value}</span><span className="facet-count" aria-hidden="true">{counts.get(value) ?? 0}</span>
+              </label>)}
+            </div>
+            {(open || shown.length < values.length) &&
+              <button type="button" className="facet-more" aria-controls={'filter-' + key} aria-expanded={open}
+                onClick={() => setExpanded(current => open ? current.filter(item => item !== key) : [...current, key])}>
+                {open ? 'Show fewer' : `Show ${values.length - shown.length} more`}
+              </button>}
+          </fieldset>;
+        })}
       </aside>
-      <section aria-label="Catalog results">
+      <section className="catalog-content" aria-label="Catalog results" tabIndex={0}>
         <div className="catalog-summary">
           {state.status === 'ready' && <p role="status">{visible.length} {visible.length === 1 ? 'EngiScroll' : 'EngiScrolls'}</p>}
-          <button className="button" onClick={() => setFilters(defaults)}>Reset filters</button>
+          <button className="button" onClick={() => { setFilters(defaults); setExpanded([]); }}>Reset filters</button>
         </div>
     {state.status === 'loading' && <p role="status">Loading catalog…</p>}
     {state.status === 'error' && <div className="notice" role="alert"><p>The catalog could not be loaded.</p><button className="button" onClick={retry}>Try again</button></div>}
