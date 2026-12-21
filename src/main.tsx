@@ -15,7 +15,7 @@ import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
 import { AgentCatalog, AgentHome, AgentRecord } from './AgentView';
 import { AgentModeRobot } from './AgentModeRobot';
-import { MicroBotPreview, useMicroBots } from './MicroBots';
+import { MicroBotPreview, useCatalogMicroBots, useMicroBots } from './MicroBots';
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import { useCatalogHero } from './useCatalogHero';
@@ -71,13 +71,21 @@ function Home() {
 }
 
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
-function CatalogPage({ state, retry, community, filters, setFilters, restoredOffset }: {
+function CatalogPage({ state, retry, community, filters, setFilters, restoredOffset, header }: {
+  header: React.RefObject<HTMLElement | null>;
   restoredOffset: number;
   state: CatalogState; retry: () => void; community?: CommunitySnapshot;
   filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
 }) {
   const grid = useEngineeringGrid();
   const hero = useCatalogHero(restoredOffset);
+  useCatalogMicroBots(header, hero.compact);
+  const searchRow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (hero.hidden && searchRow.current?.contains(document.activeElement)) {
+      hero.results.current?.focus({ preventScroll: true });
+    }
+  }, [hero.hidden, hero.results]);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const [resultLimit, setResultLimit] = useState(60);
   const items = state.status === 'ready' ? state.data.scrolls : [];
@@ -96,15 +104,19 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
     }));
   }
   return <>
-    <section className="catalog-intro engineering-grid" data-compact={hero.compact} ref={grid}>
-      <div className="catalog-presentation"><div className="catalog-title">
-        <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
-        <p>Find an approved revision for your engineering task.</p>
+    <section className="catalog-intro engineering-grid" data-compact={hero.compact} data-hidden={hero.hidden} ref={grid}>
+      <div className="catalog-presentation">
+        <div className="catalog-title">
+          <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
+          <p>Find an approved revision for your engineering task.</p>
+        </div>
       </div>
-      </div><div className="catalog-search">
-        <h1 className="catalog-toolbar-title">EngiScroll catalog</h1>
-        <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-        <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <div ref={searchRow} className="catalog-toolbar">
+        <div className="catalog-search">
+          <h1 className="catalog-toolbar-title">EngiScroll catalog</h1>
+          <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
+          <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </div>
       </div>
     </section>
     <div className="catalog-layout">
@@ -362,6 +374,7 @@ function App() {
   const agentRows = useMemo(() => agent && visibleState.status === 'ready'
     ? catalogForMode(visibleState.data, 'agent', agentOnly).scrolls : [], [agent, agentOnly, visibleState]);
   const focusModeSwitch = useRef(false);
+  const humanHeader = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const root = document.getElementById('root');
     root?.classList.toggle('agent-mode', agent);
@@ -443,20 +456,20 @@ function App() {
       {navigationLinks}
       {route !== '/submit' && <a href="#/submit">Submit ↗</a>}
       <button className="button mode-switch" onClick={switchMode}>Human Mode</button>
-    </div></header> : <header className="site-header"><div className="shell nav">
+    </div></header> : <header ref={humanHeader} className="site-header"><div className="shell nav">
       <div className="brand-lockup">
         <a className="brand" href="#/"><img src={base + 'mark.svg'} alt=""/><span className="brand-wordmark">EngiScrolls</span></a>
         <AgentModeRobot onActivate={switchMode}/>
       </div>
       {navigationLinks}
-      {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
+      {route !== '/submit' && <a className="button nav-submit" href="#/submit" aria-label="Submit" title="Submit an EngiScroll" data-microbot-site="catalog-submit"><span className="nav-submit-label">Submit</span><span aria-hidden="true">↗</span></a>}
     </div></header>}
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
         : route === '/catalog' ? (agent
           ? <AgentCatalog items={agentRows} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly}
             community={community} loading={state.status === 'loading'} error={state.status === 'error'} retry={retryCatalog}/>
-          : <CatalogPage restoredOffset={navigation.position?.catalog ?? 0} state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
+          : <CatalogPage header={humanHeader} restoredOffset={navigation.position?.catalog ?? 0} state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
         : routeId ? <Detail state={visibleState} id={routeId} community={community} agent={agent} restricted={restricted} switchMode={switchMode}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :

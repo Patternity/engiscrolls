@@ -71,3 +71,42 @@ test('changes of direction, sorting and viewport size preserve browsing mode', a
   await expect(hero).toHaveAttribute('data-compact', 'false');
   await expect(sort).toHaveValue('updated');
 });
+
+test('two separate gestures hide and restore the toolbar before changing the full hero', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await page.goto('./#/catalog');
+  const results = page.locator('.catalog-content');
+  const hero = page.locator('.catalog-intro');
+  const search = page.getByRole('searchbox');
+  const nav = page.locator('.site-header .nav');
+  const submit = nav.getByRole('link', { name: 'Submit', exact: true });
+  const fullNavHeight = (await nav.boundingBox())!.height;
+  await search.fill('accessibility');
+  await results.hover();
+  await page.mouse.wheel(0, 100);
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  expect((await nav.boundingBox())!.height).toBeLessThan(fullNavHeight * .85);
+  const submitBox = (await submit.boundingBox())!;
+  expect(submitBox.width).toBe(submitBox.height);
+  await expect(submit).toHaveAttribute('href', '#/submit');
+  await expect(submit.locator('.nav-submit-label')).toHaveCSS('opacity', '0');
+
+  await page.mouse.wheel(0, 100);
+  await expect(hero).toHaveAttribute('data-hidden', 'false');
+  const compactHeight = (await results.boundingBox())!.height;
+  await page.waitForTimeout(240);
+  await page.mouse.wheel(0, 100);
+  await expect(hero).toHaveAttribute('data-hidden', 'true');
+  await expect(search).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'EngiScrolls', exact: true }).first()).toBeVisible();
+  expect((await results.boundingBox())!.height).toBeGreaterThan(compactHeight + 40);
+  await page.mouse.wheel(0, -100);
+  await expect(hero).toHaveAttribute('data-hidden', 'false');
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  await expect(search).toHaveValue('accessibility');
+  await page.waitForTimeout(240);
+  await page.mouse.wheel(0, -100);
+  await expect(hero).toHaveAttribute('data-compact', 'false');
+});

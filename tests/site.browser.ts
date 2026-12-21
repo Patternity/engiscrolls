@@ -64,6 +64,7 @@ test('new routes start at the top and browser history restores each scroll posit
 });
 
 test('returning to the catalog restores the results pane position', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1100, height: 900 });
   const fixtures = Array.from({ length: 10 }, (_, index) => ({
     ...scroll,
@@ -109,7 +110,9 @@ test('returning to the catalog restores the results pane position', async ({ pag
   await page.mouse.move(resultsBox.x + resultsBox.width / 2, resultsBox.y + resultsBox.height - 20);
   await page.mouse.wheel(0, 2000);
   await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(320);
-  expect(await sidebar.evaluate(el => el.scrollTop)).toBe(filtersScroll);
+  expect(await sidebar.evaluate(el => el.scrollTop)).toBe(
+    Math.min(filtersScroll, await sidebar.evaluate(el => el.scrollHeight - el.clientHeight)),
+  );
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
   await page.setViewportSize({ width: 390, height: 800 });

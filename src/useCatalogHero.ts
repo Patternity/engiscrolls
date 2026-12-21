@@ -5,7 +5,7 @@ const short = '(min-width: 761px) and (max-height: 580px)';
 
 export function useCatalogHero(restoredOffset: number) {
   const results = useRef<HTMLElement>(null);
-  const [compact, setCompact] = useState(() => matchMedia(short).matches || (matchMedia(desktop).matches && restoredOffset > 0));
+  const [stage, setStage] = useState<0 | 1 | 2>(() => matchMedia(short).matches || (matchMedia(desktop).matches && restoredOffset > 0) ? 1 : 0);
   useEffect(() => {
     const pane = results.current;
     if (!pane) return;
@@ -13,12 +13,19 @@ export function useCatalogHero(restoredOffset: number) {
     const small = matchMedia(short);
     let distance = 0;
     let last = 0;
+    let wheelDirection = 0;
+    let wheelTime = -Infinity;
+    let wheelStepped = false;
     let dragTop: number | undefined;
     function reset() {
       distance = 0;
-      setCompact(small.matches);
+      wheelStepped = false;
+      setStage(small.matches ? 1 : 0);
     }
-    function intent(delta: number) {
+    function step(direction: number) {
+      setStage(previous => direction > 0 ? (previous === 0 ? 1 : 2) : (previous === 2 ? 1 : 0));
+    }
+    function intent(delta: number, fromWheel = false) {
       if (!wide.matches || !delta) return;
       const now = performance.now();
       if (now - last > 220 || Math.sign(distance) !== Math.sign(delta)) distance = 0;
@@ -29,16 +36,25 @@ export function useCatalogHero(restoredOffset: number) {
       }
       distance += delta;
       if (Math.abs(distance) >= 32) {
-        setCompact(distance > 0);
+        if (fromWheel) wheelStepped = true;
+        step(distance);
         distance = 0;
       }
     }
     function wheel(event: WheelEvent) {
       if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-      intent(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pane!.clientHeight : 1));
+      const now = performance.now();
+      const direction = Math.sign(event.deltaY);
+      if (now - wheelTime > 220 || direction !== wheelDirection) {
+        wheelStepped = false;
+        distance = 0;
+      }
+      wheelTime = now;
+      wheelDirection = direction;
+      if (!wheelStepped) intent(event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? pane!.clientHeight : 1), true);
     }
     function key(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === ' ' && event.target !== pane) return;
       if (['ArrowDown', 'PageDown', 'End'].includes(event.key) || (event.key === ' ' && !event.shiftKey)) intent(40);
       if (['ArrowUp', 'PageUp', 'Home'].includes(event.key) || (event.key === ' ' && event.shiftKey)) intent(-40);
@@ -48,7 +64,10 @@ export function useCatalogHero(restoredOffset: number) {
         dragTop = pane!.scrollTop;
     }
     function scroll() {
-      if (dragTop !== undefined && pane!.scrollTop - dragTop >= 32) setCompact(true);
+      if (dragTop !== undefined && pane!.scrollTop - dragTop >= 32) {
+        dragTop = undefined;
+        step(1);
+      }
     }
     function up() { dragTop = undefined; }
     wide.addEventListener('change', reset);
@@ -70,5 +89,5 @@ export function useCatalogHero(restoredOffset: number) {
       window.removeEventListener('blur', up);
     };
   }, []);
-  return { compact, results };
+  return { compact: stage > 0, hidden: stage === 2, results };
 }
