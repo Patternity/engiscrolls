@@ -75,6 +75,27 @@ function CatalogPage({ state, retry, community, filters, setFilters }: {
   filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
 }) {
   const grid = useEngineeringGrid();
+  const resultsPane = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const pane = resultsPane.current;
+    const header = document.querySelector('.site-header');
+    const intro = pane?.closest('main')?.querySelector('.catalog-intro');
+    const footer = document.querySelector('footer');
+    if (!pane || !header || !intro || !footer) return;
+    function fitResults() {
+      if (!pane || !footer) return;
+      const top = pane.getBoundingClientRect().top + window.scrollY;
+      pane.style.setProperty('--catalog-pane-height', `${window.innerHeight - top - footer.getBoundingClientRect().height}px`);
+    }
+    const observer = new ResizeObserver(fitResults);
+    for (const element of [header, intro, footer]) observer.observe(element);
+    window.addEventListener('resize', fitResults);
+    fitResults();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fitResults);
+    };
+  }, []);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const [resultLimit, setResultLimit] = useState(60);
   const items = state.status === 'ready' ? state.data.scrolls : [];
@@ -138,7 +159,7 @@ function CatalogPage({ state, retry, community, filters, setFilters }: {
           </fieldset>;
         })}
       </aside>
-      <section className="catalog-content" aria-label="Catalog results" tabIndex={0}>
+      <section ref={resultsPane} className="catalog-content" aria-label="Catalog results" tabIndex={0}>
         <div className="catalog-summary">
           {state.status === 'ready' && <p role="status">{visible.length} {visible.length === 1 ? 'EngiScroll' : 'EngiScrolls'}</p>}
           <button className="button" onClick={() => { setFilters(defaults); setExpanded([]); }}>Reset filters</button>

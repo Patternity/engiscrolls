@@ -74,6 +74,15 @@ test('returning to the catalog restores the results pane position', async ({ pag
   await page.goto('./#/catalog');
   const results = page.getByRole('region', { name: 'Catalog results' });
   await expect(results.locator('.result')).toHaveCount(fixtures.length);
+  const sidebar = page.getByRole('complementary', { name: 'Catalog filters' });
+  const sidebarTop = (await sidebar.boundingBox())!.y;
+  const pane = (await results.boundingBox())!;
+  expect(pane.y + pane.height).toBeLessThan(900);
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 20);
+  await page.mouse.wheel(0, 320);
+  await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect((await sidebar.boundingBox())!.y).toBe(sidebarTop);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await results.evaluate(el => { el.scrollTop = 320; });
   expect(await results.evaluate(el => el.scrollTop)).toBe(320);
   await page.getByRole('navigation').getByRole('link', { name: 'About' }).evaluate(link => (link as HTMLAnchorElement).click());
