@@ -14,6 +14,39 @@ export const certificationTitle = (repositoryId: number) => `EngiScrolls certifi
 export const issuanceText = (payload: Certificate) =>
   `EngiScrolls v3 issued: ${payload.certificateId} ${payload.repositoryId} ${payload.revision} ${payload.packageRoot} ${payload.level}`;
 const issuance = /^EngiScrolls v3 issued: ([a-f0-9]{32}) ([1-9][0-9]*) ([a-f0-9]{40}) (\S+) ([a-z-]+)$/;
+// The issuance comment carries the signed envelope, so certificates need no
+// placement in the author repository.
+export const issuanceBody = (payload: Certificate, envelope: string) => `${issuanceText(payload)}\n\n\`\`\`json\n${envelope}\`\`\`\n`;
+const embedded = /\n```json\r?\n(\{[^\n]*\})\r?\n```/;
+interface Issuance { id: number; certificateId: string; repositoryId: number; revision: string; packageRoot: string; created_at: string; envelope?: string }
+
+/** Unedited issuance records by the certification account in one Issue, oldest first. */
+export async function issuanceRecords(read: Read, accountId: number, number: number) {
+  const records: Issuance[] = [];
+  for (let page = 1; ; page++) {
+    check(page <= maxPages, 'Certification Issue history exceeds the page limit');
+    const { body, link } = await read(`${registryIssues}/${number}/comments?per_page=100&page=${page}`);
+    check(Array.isArray(body), 'Invalid certification Issue history');
+    for (const comment of body as { id: number; user: { id: number }; body: string; created_at: string; updated_at: string }[]) {
+      const match = issuance.exec((comment.body ?? '').split('\n', 1)[0]);
+      if (!match || comment.user?.id !== accountId || comment.created_at !== comment.updated_at) continue;
+      const envelope = embedded.exec(comment.body)?.[1];
+      records.push({ id: comment.id, certificateId: match[1], repositoryId: Number(match[2]), revision: match[3], packageRoot: match[4],
+        created_at: comment.created_at, envelope: envelope && envelope + '\n' });
+    }
+    if (!/<[^>]+>;\s*rel="next"/.test(link ?? '')) break;
+  }
+  return records.sort((a, b) => a.id - b.id);
+}
+
+/** The latest issued envelope for each package root of a repository. */
+export async function currentEnvelopes(read: Read, accountId: number, repositoryId: number) {
+  const latest = new Map<string, Issuance>();
+  for (const record of await issuanceRecords(read, accountId, await canonicalIssue(read, accountId, repositoryId))) {
+    if (record.repositoryId === repositoryId) latest.set(record.packageRoot, record);
+  }
+  return [...latest.values()].flatMap(record => record.envelope ? [record.envelope] : []);
+}
 const confirmationWindow = 7 * 86400_000;
 const maxPages = 100;
 
@@ -132,19 +165,8 @@ export async function confirmIssuance(read: Read, payload: Certificate, accountI
   check(Number.isSafeInteger(accountId) && accountId > 0, 'No certification account in the trust snapshot');
   const number = certificationIssueOf(payload);
   check(await canonicalIssue(read, accountId, payload.repositoryId) === number, 'Certificate is not bound to the canonical certification Issue');
-  let latest: { id: number; certificateId: string; revision: string; created_at: string } | undefined;
-  for (let page = 1; ; page++) {
-    check(page <= maxPages, 'Certification Issue history exceeds the page limit');
-    const { body, link } = await read(`${registryIssues}/${number}/comments?per_page=100&page=${page}`);
-    check(Array.isArray(body), 'Invalid certification Issue history');
-    for (const comment of body as { id: number; user: { id: number }; body: string; created_at: string; updated_at: string }[]) {
-      const match = issuance.exec(comment.body ?? '');
-      if (!match || comment.user?.id !== accountId || comment.created_at !== comment.updated_at ||
-        Number(match[2]) !== payload.repositoryId || match[4] !== payload.packageRoot) continue;
-      if (!latest || comment.id > latest.id) latest = { id: comment.id, certificateId: match[1], revision: match[3], created_at: comment.created_at };
-    }
-    if (!/<[^>]+>;\s*rel="next"/.test(link ?? '')) break;
-  }
+  const latest = (await issuanceRecords(read, accountId, number))
+    .filter(record => record.repositoryId === payload.repositoryId && record.packageRoot === payload.packageRoot).at(-1);
   check(latest, 'Certificate issuance is not recorded in its certification Issue');
   check(latest.certificateId === payload.certificateId && latest.revision === payload.revision,
     'Certificate is superseded by a later certification decision');
@@ -154,7 +176,7 @@ export async function confirmIssuance(read: Read, payload: Certificate, accountI
 }
 
 /** Records issuance and adds the repository to the indexing scope as the certification account. */
-export async function announceIssuance(payload: Certificate, accountId: number, token: string) {
+export async function announceIssuance(payload: Certificate, accountId: number, token: string, envelope: string) {
   const write = async (method: 'POST' | 'PUT', path: string, body?: unknown) => {
     const response = await fetch('https://api.github.com' + path, { method, redirect: 'error', signal: AbortSignal.timeout(20_000),
       headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'content-type': 'application/json' },
@@ -174,7 +196,7 @@ export async function announceIssuance(payload: Certificate, accountId: number, 
   check(source.id === payload.repositoryId && source.owner.id === payload.ownerId && !source.private, 'Repository identity mismatch');
   const number = certificationIssueOf(payload);
   check(await canonicalIssue(read, accountId, payload.repositoryId) === number, 'Certificate is not bound to the canonical certification Issue');
-  const comment = await write('POST', `${registryIssues}/${number}/comments`, { body: issuanceText(payload) }) as { html_url: string };
+  const comment = await write('POST', `${registryIssues}/${number}/comments`, { body: issuanceBody(payload, envelope) }) as { html_url: string };
   await write('PUT', `/user/starred/${source.full_name}`);
   return { issuance: comment.html_url, starred: source.full_name };
 }

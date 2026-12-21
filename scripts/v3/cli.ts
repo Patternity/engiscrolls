@@ -64,6 +64,17 @@ async function run() {
       process.stdout.write(signCertificate(payload, args[1]));
       return;
     }
+    case 'certify-pending': {
+      if (args.length !== 3) throw new Error('certify-pending PINNED_ROOT SIGNED_TRUST STATE_DIRECTORY');
+      const token = process.env.ENGISCROLLS_CERTIFIER_TOKEN;
+      const fingerprint = process.env.ENGISCROLLS_ISSUER_FINGERPRINT;
+      if (!token || !fingerprint) throw new Error('ENGISCROLLS_CERTIFIER_TOKEN and ENGISCROLLS_ISSUER_FINGERPRINT are required');
+      const { snapshot, freshness } = await checkpoint(args[0], args[1], args[2]);
+      if (freshness !== 'current') throw new Error('Certification requires fresh trust');
+      const { certifyPending } = await import('./certify');
+      return certifyPending({ trust: snapshot, token, issuer: process.env.ENGISCROLLS_ISSUER ?? 'patternity',
+        sign: payload => signCertificate(payload, fingerprint) });
+    }
     case 'announce': {
       if (args.length !== 4) throw new Error('announce CERTIFICATE PINNED_ROOT SIGNED_TRUST STATE_DIRECTORY');
       const token = process.env.ENGISCROLLS_CERTIFIER_TOKEN;
@@ -76,7 +87,7 @@ async function run() {
       const repo = await resolvePublicRepository(claimed.repositoryId);
       const { verifyCertificate } = await import('./certificate');
       const verified = await verifyCertificate(envelope, { id: repo.id, ownerId: repo.owner.id }, snapshot);
-      return announceIssuance(verified.payload, snapshot.certifierAccountId, token);
+      return announceIssuance(verified.payload, snapshot.certifierAccountId, token, envelope);
     }
     case 'sign-trust': {
       if (args.length !== 2 && args.length !== 3) throw new Error('sign-trust SNAPSHOT_JSON SIGNING_FINGERPRINT [DELEGATION_ENVELOPE]');

@@ -314,7 +314,7 @@ test('read-only GitHub Search revalidates an ETag without a token', async () => 
 });
 
 test('announcement runs only as the certification account and records issuance before starring', async () => {
-  const { announceIssuance, issuanceText } = await import('../scripts/v3/certifier');
+  const { announceIssuance, issuanceBody } = await import('../scripts/v3/certifier');
   const payload = { ...certificate, certificationIssue: 9 };
   const writes: string[] = [];
   let account = 555;
@@ -332,12 +332,12 @@ test('announcement runs only as the certification account and records issuance b
   };
   try {
     account = 42;
-    await assert.rejects(announceIssuance(payload, 555, 'token'), /certification account/);
+    await assert.rejects(announceIssuance(payload, 555, 'token', '{"envelope":1}\n'), /certification account/);
     assert.deepEqual(writes, []);
     account = 555;
-    assert.deepEqual(await announceIssuance(payload, 555, 'token'),
+    assert.deepEqual(await announceIssuance(payload, 555, 'token', '{"envelope":1}\n'),
       { issuance: 'https://github.com/Patternity/engiscrolls/issues/9#issuecomment-1', starred: 'fixture/demo' });
-    assert.deepEqual(writes, [`POST /repos/Patternity/engiscrolls/issues/9/comments ${JSON.stringify({ body: issuanceText(payload) })}`,
+    assert.deepEqual(writes, [`POST /repos/Patternity/engiscrolls/issues/9/comments ${JSON.stringify({ body: issuanceBody(payload, '{"envelope":1}\n') })}`,
       'PUT /user/starred/fixture/demo ']);
   } finally { globalThis.fetch = realFetch; }
 });
