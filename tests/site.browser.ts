@@ -91,16 +91,32 @@ test('returning to the catalog restores the results pane position', async ({ pag
   await expect(results.locator('.result')).toHaveCount(fixtures.length);
   expect(await results.evaluate(el => el.scrollTop)).toBe(320);
   const category = sidebar.getByRole('group', { name: 'Category' });
+  await page.setViewportSize({ width: 1100, height: 1200 });
+  expect(await sidebar.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+  await page.setViewportSize({ width: 1100, height: 900 });
   await category.getByRole('button', { name: /Show .* more/ }).click();
-  await category.getByRole('button', { name: 'Show fewer' }).scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  await expect.poll(async () => {
-    const bottom = (await results.boundingBox())!;
-    const footer = (await page.locator('footer').boundingBox())!;
-    return Math.abs(bottom.y + bottom.height - footer.y);
-  }).toBeLessThan(2);
+  const filtersBox = (await sidebar.boundingBox())!;
+  const resultsBox = (await results.boundingBox())!;
+  expect(filtersBox.y).toBe(resultsBox.y);
+  expect(filtersBox.height).toBe(resultsBox.height);
+  await page.mouse.move(filtersBox.x + filtersBox.width / 2, filtersBox.y + filtersBox.height - 20);
+  await page.mouse.wheel(0, 2000);
+  await expect(category.getByRole('button', { name: 'Show fewer' })).toBeInViewport();
+  await expect.poll(() => sidebar.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await results.evaluate(el => el.scrollTop)).toBe(320);
+  const filtersScroll = await sidebar.evaluate(el => el.scrollTop);
+  await page.mouse.move(resultsBox.x + resultsBox.width / 2, resultsBox.y + resultsBox.height - 20);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(320);
+  expect(await sidebar.evaluate(el => el.scrollTop)).toBe(filtersScroll);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await sidebar.evaluate(el => getComputedStyle(el).overflowY)).toBe('visible');
+  expect(await results.evaluate(el => getComputedStyle(el).overflowY)).toBe('visible');
+  await results.locator('.result').last().scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
 });
 
 test('approved detail via isolated fixture, search, filters, sorting, exact copy/download and safe Markdown', async ({ page, context }) => {
