@@ -15,6 +15,7 @@ export const maintainers = new Set([49353940]);
 export interface Delegation { ownerId: number; repositoryId: number; contributorId: number }
 export const delegations: readonly Delegation[] = [
   { ownerId: 249921293, repositoryId: 1496461643, contributorId: 49353940 },
+  { ownerId: 249921293, repositoryId: 1505437416, contributorId: 49353940 },
 ];
 export const firstPartyOwner = 249921293;
 
