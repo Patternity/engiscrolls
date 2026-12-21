@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { robotArm, robotBody, robotEyes } from './microbot-art';
 
 const gestures = ['hop', 'wave', 'step'] as const;
 
@@ -61,9 +62,9 @@ export function AgentModeRobot({ onActivate }: { onActivate: () => void }) {
     <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
       <rect x="4" y="7" width="16" height="13" rx="3"/>
-      <path d="M12 7V3M2 12v4M9 16h6M6.25 20v3m11.5-3v3"/>
-      <path className="robot-arm" d="M22 12v4"/>
-      <path d="M9 12h.01m5.99 0h.01" strokeWidth="2.6"/>
+      <path d={robotBody}/>
+      <path className="robot-arm" d={robotArm}/>
+      <path d={robotEyes} strokeWidth="2.6"/>
     </svg>
   </button>;
 }
