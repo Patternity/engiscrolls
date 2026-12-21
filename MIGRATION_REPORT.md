@@ -7,3 +7,8 @@ No source repository, GitHub topic, production certificate, signing key, deploym
 Keep existing IDs, source SHAs, labels, dates, manifests and downloadable legacy archive bytes. Store frozen compatibility artifacts outside the new delivery path. For repositories outside the authorized scope, obtain owner installation of a certificate and the discovery topic. Rollback retains the existing Pages deployment and all prior URLs. The new index can be discarded and rebuilt without changing old publication records.
 
 The isolated certificate test installs two separately certified source revisions into separate local directories, reopens the older revision offline, revokes its certificate, and confirms the newer cached revision remains eligible. This exercises the certificate and package data plane and does not model a moderated Issue round trip. The next cutover gate is an isolated Issue-to-certificate pilot coupled to the proposed Onboarding and browser flow.
+
+All ten current and historical published ZIPs were retrieved from their
+public URLs without GitHub authentication. Their bytes matched the SHA-256
+values in the public catalog. This verifies compatibility artifacts,
+separately from rechecking every moderation chain or issuing new evidence.

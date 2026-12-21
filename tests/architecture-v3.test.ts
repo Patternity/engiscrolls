@@ -122,3 +122,27 @@ test('discovery splits over-limit ranges, paginates, and marks collisions or out
   const unavailable = await discoverRepositories(async () => { throw new Error('HTTP 429'); }, 1, 2);
   assert.equal(unavailable.complete, false);
 });
+
+test('manual Issue decision is bound to the exact source and actual reviewer independence', async () => {
+  const { checkManualDecision, manualDecisionText } = await import('../scripts/v3/prepare');
+  const input = {
+    repositoryId: 456, ownerId: 123, authorSignerId: 123, revision: certificate.revision,
+    packageRoot: '.', issuer: 'test', level: 'human-reviewed' as const,
+    decision: 'https://github.com/Patternity/engiscrolls/issues/9#issuecomment-17',
+  };
+  const comment = {
+    id: 17, issue_url: 'https://api.github.com/repos/Patternity/engiscrolls/issues/9',
+    user: { id: 49353940 }, body: manualDecisionText(input),
+    created_at: '2025-01-01T00:00:00Z', updated_at: '2025-01-01T00:00:00Z',
+  };
+  assert.doesNotThrow(() => checkManualDecision(input, comment));
+  assert.throws(() => checkManualDecision({ ...input, revision: 'f'.repeat(40) }, comment), /exact/);
+  assert.throws(() => checkManualDecision(input, { ...comment, updated_at: '2025-01-01T00:00:01Z' }), /exact/);
+  assert.throws(() => checkManualDecision(input, { ...comment, user: { id: 42 } }), /exact/);
+  const own = { ...input, authorSignerId: 49353940 };
+  assert.throws(() => checkManualDecision(own, { ...comment, body: manualDecisionText(own) }), /independence/);
+  const unrelated = { ...own, level: 'maintainer-self-approval' as const };
+  assert.throws(() => checkManualDecision(unrelated, { ...comment, body: manualDecisionText(unrelated) }), /independence/);
+  const self = { ...unrelated, ownerId: 249921293 };
+  assert.doesNotThrow(() => checkManualDecision(self, { ...comment, body: manualDecisionText(self) }));
+});
