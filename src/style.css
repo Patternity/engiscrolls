@@ -173,7 +173,7 @@ footer a { color: #fff; font-weight: 500 }
 .catalog-title > p { max-width: 17rem; margin-bottom: 0; color: var(--ink) }
 .catalog-search { margin-top: 1rem }
 .catalog-search input::placeholder { font-size: 1.0625rem }
-.catalog-search > :first-child { flex: 1 }
+.catalog-search > label:first-of-type { flex: 1 }
 .catalog-layout { display: grid; grid-template-columns: minmax(12rem, 15.5rem) minmax(0, 1fr); gap: 2rem; padding-top: 1.7rem }
 .catalog-layout .filters { display: grid; align-self: start; gap: 1.65rem }
 .facet { min-width: 0; border: 0; margin: 0; padding: 0 }
@@ -416,3 +416,16 @@ body { overflow-x: clip }
   height: 1px;
   pointer-events: none;
 }
+
+.catalog-toolbar-title { display: none }
+@media (min-width: 761px) {
+  .catalog-intro { display: grid; grid-template-rows: 1fr auto; transition: grid-template-rows 220ms ease, padding-bottom 220ms ease }
+  .catalog-presentation { min-height: 0; overflow: clip }
+  .catalog-intro[data-compact="true"] { grid-template-rows: 0fr auto; padding-bottom: .45rem }
+  .catalog-intro[data-compact="true"] .catalog-presentation { visibility: hidden }
+  .catalog-intro[data-compact="true"] .catalog-search { align-items: center; margin-top: .45rem }
+  .catalog-intro[data-compact="true"] .catalog-toolbar-title { display: block; font-size: clamp(1.05rem,2vw,1.55rem); margin: 0; white-space: nowrap }
+  .catalog-intro[data-compact="true"] .catalog-search label { font-size: 0; gap: 0 }
+  .catalog-intro[data-compact="true"] .catalog-search :is(input, select) { margin: 0; font-size: 1rem }
+}
+@media (prefers-reduced-motion: reduce) { .catalog-intro { transition: none } }
