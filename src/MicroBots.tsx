@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { buttonHideout, headingEdge, headingVisitor, MascotEngine, peekaboo, runner, type Mascot } from '@patternity/micromascot';
+import config from './microbots.config.json';
 import { robotArm, robotBody, robotEyes } from './microbot-art';
 
 const svg = 'http://www.w3.org/2000/svg';
 const microbot: Mascot = {
-  width: 13, height: 13,
+  width: config.mascotSizePx, height: config.mascotSizePx,
   poses: {
     run: { keyframes: [{ translate: '0 0' }, { translate: '0 -1px' }, { translate: '0 0' }],
       timing: { duration: 190, iterations: Infinity } },
@@ -46,11 +47,16 @@ export function useMicroBots(hero: RefObject<HTMLElement | null>) {
     const trailingButton = root.querySelector('[data-microbot-site="hero-submit-edge"]');
     const title = root.querySelector('[data-microbot-site="hero-heading"]');
     const leadIn = root.querySelector('.hero-text .eyebrow');
-    const engine = new MascotEngine({ spawnInterval: [35000, 115000], pointerRadius: 28 });
+    const [minimumInterval, maximumInterval] = config.spawnIntervalMs;
+    const engine = new MascotEngine({
+      spawnInterval: [minimumInterval, maximumInterval],
+      maxActiveEvents: config.maxActiveEvents,
+      pointerRadius: config.pointerRadiusPx,
+    });
     engine.registerMascot('microbot', microbot);
-    engine.registerBehavior('run', runner({ duration: 1850 }));
-    engine.registerBehavior('peek', peekaboo({ hold: 650 }));
-    engine.registerBehavior('visit', headingVisitor({ hold: 520 }));
+    engine.registerBehavior('run', runner({ duration: config.runnerDurationMs }));
+    engine.registerBehavior('peek', peekaboo({ hold: config.peekabooHoldMs }));
+    engine.registerBehavior('visit', headingVisitor({ hold: config.headingVisitorHoldMs }));
     if (rail) engine.registerHabitat({ id: 'blueprint-rail', element: rail, type: 'horizontal-path', behaviors: ['run'] });
     if (trailingButton) engine.registerHabitat({
       id: 'hero-submit-edge', element: trailingButton, type: 'button-hideout', behaviors: ['peek'],
