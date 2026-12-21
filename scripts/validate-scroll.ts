@@ -48,3 +48,14 @@ const signals: Record<string, RegExp> = {
 export function screenScroll(text: string) {
   return Object.entries(signals).filter(([, pattern]) => pattern.test(text)).map(([signal]) => signal);
 }
+
+export function screenPackage(files: ReadonlyMap<string, string>) {
+  return [...new Set([...files].flatMap(([path, text]) => {
+    if (path === 'scroll.json' || path === 'requirements.json') {
+      // The exact schema declaration was already validated as package metadata.
+      const { $schema: _schema, ...fields } = JSON.parse(text);
+      return screenScroll(JSON.stringify(fields));
+    }
+    return screenScroll(text);
+  }))];
+}

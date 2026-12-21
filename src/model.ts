@@ -1,3 +1,4 @@
+import type { CertifiedCard } from './certified-catalog';
 import type { Audience, Authorship, Distribution } from './package-model';
 
 interface RegistrySource { repository: string; repositoryId: number; revision: string }
@@ -53,6 +54,7 @@ export interface Scroll {
   firstPublishedAt?: string;
   updatedAt?: string;
   package?: Distribution;
+  certified?: CertifiedCard;
 }
 
 export interface ScrollRevision {

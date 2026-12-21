@@ -1,9 +1,74 @@
-# Independent audit handoff
+# EngiScrolls 3.0 audit handoff
 
-Inspect branch `architecture-v3`, starting from the signed audit baseline. The original workspace and its report were preserved. The prototype adds contracts and read-only or local commands. Production continues on main.
+The candidate is local on separately signed branches named `architecture-v3`
+in EngiScrolls and EngineeringScrollAuthoring. The protected production
+publisher and its public site remain active. The original Claude audit
+worktree was preserved. Commit `6a73368` carries its fixes in the platform
+branch.
 
-Reproduce with `npm ci --ignore-scripts`, `npm test`, `npx tsc --noEmit` and `npx tsx scripts/v3/benchmark.ts`. The catalog browser suite can be served via the existing Pages fixture tool and normal Playwright command. Check canonical byte validation, ownership after transfer, issuer eligibility, signature revocation behavior, verified local reuse and rejection of altered installed bytes.
+## Review and reproduction
 
-Priority review items include trusted snapshot transport and rollback persistence, issuer-key separation, normalized GitHub API errors, over-budget discovery, TOCTOU around source identity, shadow-index persistence, an independent certified-version Copy for Agent journey, legacy evidence mapping, and test issue-to-certificate issuance. Prepare protected release gates before requesting owner approval. Do not initialize a production trust root or switch Pages during review.
+- Run `npm ci --ignore-scripts && npm test && npx tsc --noEmit`.
+- Use [the release runbook](docs/CERTIFICATION_RELEASE_RUNBOOK.md) to build the
+  isolated Pages-style site and run the legacy and certification browser
+  suites separately. The preview fixture is not a public certified source.
+- Run `npx tsx scripts/v3/benchmark-chain.ts`. Benchmark timings are
+  approximate and host-specific. It signs and verifies unique certificates,
+  but substitutes GitHub Search and omits actual transport costs.
+- `tests/architecture-v3-pilot.test.ts` covers an exact manual Issue decision,
+  author and issuer signatures, local certificate placement in real Git
+  history, repository discovery, indexing, agent text and clean cache reuse.
+  The isolated adapter supplies GitHub API responses. The Agent Only
+  path verifies a portable grant, exact signer and clean source, denies
+  elevation by an automated signing key, and rejects revoked grants.
+- The legacy migration replay used the live GitHub API for all protected
+  main history through `83d616d`. All 10 source revisions verified.
+  `scripts/v3/migration-pilot.ts` signed and checked all ten test
+  certificates and verified and preserved all five historical archives.
+  A separate tokenless CLI invoked the real GitHub source for MicroMascot
+  from an empty local cache and reused the verified cache offline.
+- The browser suite verifies actual clipboard data in the isolated
+  certification preview. It also checks the prior Copy for Agent and
+  design, attribution, community and browser navigation compatibility.
+  A second independent AI session and a real GitHub certification Issue
+  round trip have not been performed. The pilot did not create an Issue,
+  publish test certificates or modify any public source repository.
+- The updated Onboarding module was validated from its own worktree.
+  This draft is not the currently approved production Onboarding.
 
-Administrative steps after the audit: approve how the v3 trust root and issuance key are provisioned; approve issuer and Agent Only scopes; approve the certification decision and revocation update process; authorize certificate and topic placement in each existing author repository or arrange owner installation; compare the shadow index with the full verified legacy inventory; and explicitly approve production activation. No v3 remote branch was pushed.
+## Security points for independent review
+
+1. Confirm trust root provisioning and emergency root rotation through an
+   independently authenticated operator channel. Issuer and delegation key
+   rotations use signed snapshots. Root key replacement is intentionally an
+   administrative re-provisioning step.
+2. Check state-directory ownership and access on the actual operator host.
+   Sequence rollback persists across runs, but a privileged local actor
+   can remove cached state. Protected Pages variables must carry the
+   minimum checkpoint floor across cache loss.
+3. Exercise key role separation in a production-like signer environment.
+   The compiler and indexer only handle public keys. CLI `sign` is a
+   privileged local command. Do not pipe arbitrary contributor payloads
+   into it. Pilot preparation reads Issue data and Git objects as inert
+   data. No trusted workflow executes author code.
+4. Review revoked or unavailable repositories and search lag. Topic
+   membership is discovery only. A partial scan does not replace a
+   complete deployment. A previously deployed signed snapshot is only
+   usable inside its validity window.
+5. The certified browser catalog trusts the Pages build for display.
+   The agent independently verifies the repository ID, OpenPGP certificate,
+   current trust and complete inventory. Do not use cards as trust proofs.
+6. GitHub Search at scale remains subject to rate limit and same-second
+   saturation. Shards reduce individual asset size. Complete browser
+   search currently downloads every shard. Host and browser benchmarks
+   do not establish service capacity.
+7. Verify first cutover and rollback against the protected repository,
+   the actual checked-in Pages environment, and maintained recovery
+   artifacts. No workflow was dispatched to production from this branch.
+
+## Administrative acceptance
+
+The runbook specifies key provisioning, checkpoint publication, live
+migration issuance and source-owner placement, explicit Pages activation,
+and rollback without rewriting or discarding old data. No v3 remote branch,
+production key, GitHub Issue, author topic or deployment was created here.

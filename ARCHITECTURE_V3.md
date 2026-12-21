@@ -6,7 +6,12 @@ Baseline: main `83d616d`. The uncommitted Claude audit was inspected and its fun
 
 ## Current implementation
 
-Certificate validation, local signing primitive, manual source preparation, repository certificate discovery, bounded source-only tree delivery, verified cache reuse and a lightweight experimental index run with `npx tsx scripts/v3/cli.ts`. Manual preparation checks the actual author OpenPGP source signature through the unchanged authorization policy. It assumes the issuer has already confirmed the decision.
+The release candidate runs with `npx tsx scripts/v3/cli.ts`. Issue-bound
+manual or automatic preparation, signing, author-side placement, signed
+trust updates, bounded Git-tree delivery, verified cache reuse and
+incremental lightweight indexing are available. The catalog is opt-in
+until cutover, with legacy URLs and packages preserved. The isolated
+preview builds without Pages write permissions.
 
 ## Legacy dependency map
 
