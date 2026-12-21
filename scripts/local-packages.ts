@@ -4,10 +4,13 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { check, readBody, shaPattern } from './github';
-import { limits, sha256 } from './validate-package';
+import { limits, readLocalPackage, sha256 } from './validate-package';
 import { packagePath, type PackageFile } from '../src/package-model';
 import { scrollIdentifier, site } from '../src/community-model';
 import { onboardingDiscovery, onboardingId, resolutionDirectory, type Resolution } from '../src/resolution';
+
+import { verifyCertificate, type Certificate, type RepositoryIdentity, type TrustSnapshot } from './v3/certificate';
+import { verifyPackageInventory } from './v3/source';
 
 type Read = (url: string, limit: number) => Promise<Buffer>;
 interface CachedRecord { resolution: Resolution; inventory: string }
@@ -201,6 +204,43 @@ export class PackageStore {
       await this.writeState(this.recordPath(record.id, record.revision), { resolution: record, inventory: text });
     } finally { await rm(temporary, { recursive: true, force: true }); }
     return { id: record.id, revision: record.revision, directory: root, skill: join(root, record.skill), reused: false };
+  }
+
+  async acquireCertified(
+    certificate: string,
+    repository: RepositoryIdentity,
+    trust: TrustSnapshot,
+    load: (approved: Certificate) => Promise<ReadonlyMap<string, Buffer>>,
+    options: { previousSequence?: number; offline?: boolean } = {},
+  ) {
+    const approval = await verifyCertificate(certificate, repository, trust, options);
+    const { payload } = approval;
+    const directory = join(this.home, 'packages', ...payload.id.split('/'), payload.revision);
+    const result = { ...approval, directory, skill: join(directory, 'SKILL.md') };
+    try {
+      await this.directories(directory, false);
+      const pkg = verifyPackageInventory(payload, await readLocalPackage(directory));
+      await this.verifyDirectory(directory, new Map(pkg.inventory.map(item => [item.path, item])));
+      return { ...result, reused: true };
+    } catch (error) {
+      if (!missing(error)) throw error;
+      try { await lstat(directory); throw new Error('Local certified package is incomplete'); }
+      catch (rootError) { if (!missing(rootError)) throw rootError; }
+    }
+    check(!options.offline, 'No cached certified package for this revision');
+    const pkg = verifyPackageInventory(payload, await load(payload));
+    await this.directories(dirname(directory), true);
+    const staging = await mkdtemp(join(dirname(directory), '.staging-'));
+    try {
+      for (const [path, bytes] of pkg.ordered) {
+        const output = join(staging, path);
+        await mkdir(dirname(output), { recursive: true, mode: 0o700 });
+        await writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
+      }
+      await this.verifyDirectory(staging, new Map(pkg.inventory.map(item => [item.path, item])));
+      await rename(staging, directory);
+    } finally { await rm(staging, { recursive: true, force: true }); }
+    return { ...result, reused: false };
   }
 
   async cached(id: string, revision: string) {
