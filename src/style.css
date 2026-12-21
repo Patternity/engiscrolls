@@ -406,3 +406,10 @@ body { overflow-x: clip }
   25%, 65% { transform: rotate(-120deg) }
   45%, 80% { transform: rotate(-80deg) }
 }
+
+.microbot-rail {
+  position: absolute;
+  inset: max(14px, 7%) 8% auto;
+  height: 1px;
+  pointer-events: none;
+}

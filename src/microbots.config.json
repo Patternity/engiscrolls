@@ -1,0 +1,9 @@
+{
+  "spawnIntervalMs": [35000, 115000],
+  "maxActiveEvents": 1,
+  "pointerRadiusPx": 28,
+  "mascotSizePx": 13,
+  "runnerDurationMs": 1850,
+  "peekabooHoldMs": 650,
+  "headingVisitorHoldMs": 520
+}

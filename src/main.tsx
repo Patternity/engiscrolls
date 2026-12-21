@@ -15,6 +15,7 @@ import metadataTemplate from '../specification/scroll.template.json?raw';
 import metadataSchema from '../schemas/scroll-metadata.schema.json?raw';
 import { AgentCatalog, AgentHome, AgentRecord } from './AgentView';
 import { AgentModeRobot } from './AgentModeRobot';
+import { MicroBotPreview, useMicroBots } from './MicroBots';
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import './style.css';
@@ -43,20 +44,23 @@ function Copy({ value, label, primary = false }: { value: string; label: string;
 
 function Home() {
   const grid = useEngineeringGrid();
+  const microbots = useMicroBots(grid);
 
   return <>
     <section className="hero engineering-grid" ref={grid}>
       <div className="hero-text">
         <p className="eyebrow">Patternity · Open registry</p>
-        <h1>Engineering knowledge<br/>built to be reused.</h1>
+        <h1 data-microbot-site="hero-heading">Engineering knowledge<br/>built to be reused.</h1>
         <p className="lead">EngiScrolls is a curated registry of reusable engineering knowledge for AI agents.</p>
-        <div className="actions"><a className="button primary" href="#/catalog">Explore EngiScrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit">Submit an EngiScroll</a></div>
+        <div className="actions"><a className="button primary" href="#/catalog">Explore EngiScrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit" data-microbot-site="hero-submit-edge">Submit an EngiScroll</a></div>
       </div>
       <div className="blueprint" aria-hidden="true">
+        <span className="microbot-rail" data-microbot-site="blueprint-rail"/>
         <div className="diagram"><span className="corner top-left"/><span className="corner top-right"/><span className="corner bottom-left"/><span className="corner bottom-right"/><img src={base + 'mark.svg'} alt=""/><span className="diagram-axis axis-x"/><span className="diagram-axis axis-y"/></div>
         <div className="diagram-caption"><span>EngiScroll</span><span>Spec 2.0.0</span></div>
       </div>
     </section>
+    {import.meta.env.DEV && microbots.preview && <MicroBotPreview instance={microbots.instance}/>}
     <section className="home-guide" aria-label="Using EngiScrolls">
       <article><span className="eyebrow">The artifact</span><h2>One task, a complete brief</h2><p>A scroll captures the objective, scope, method and acceptance criteria for a specific engineering task.</p></article>
       <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy or download its Markdown, then provide it to your agent with your own inputs and permissions.</p></article>
