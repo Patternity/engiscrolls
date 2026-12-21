@@ -35,6 +35,49 @@ const microbot: Mascot = {
   },
 };
 
+function createMicroBotEngine() {
+  const [minimumInterval, maximumInterval] = config.spawnIntervalMs;
+  const engine = new MascotEngine({
+    spawnInterval: [minimumInterval, maximumInterval],
+    maxActiveEvents: config.maxActiveEvents,
+    pointerRadius: config.pointerRadiusPx,
+  });
+  engine.registerMascot('microbot', microbot);
+  engine.registerBehavior('run', runner({ duration: config.runnerDurationMs }));
+  engine.registerBehavior('peek', peekaboo({ hold: config.peekabooHoldMs }));
+  return engine;
+}
+
+export function useCatalogMicroBots(header: RefObject<HTMLElement | null>, compact: boolean) {
+  useEffect(() => {
+    const root = header.current;
+    const menu = root?.querySelector('nav');
+    const submit = root?.querySelector('[data-microbot-site="catalog-submit"]');
+    if (!compact || !root || !menu || !submit) return;
+    const engine = createMicroBotEngine();
+    engine.registerBehavior('run-left', runner({ direction: 'left', duration: config.runnerDurationMs }));
+    engine.registerHabitat({
+      id: 'catalog-header-path', element: root, type: 'horizontal-path', behaviors: ['run', 'run-left'],
+      geometry(_, size) {
+        const button = submit.getBoundingClientRect();
+        const left = Math.max(menu.getBoundingClientRect().right + 8, button.left - 120);
+        const width = button.left - 8 - left;
+        if (width < size.width * 4) return;
+        return { left, top: button.bottom - size.height, width, height: size.height };
+      },
+    });
+    engine.registerHabitat({
+      id: 'catalog-submit-edge', element: submit, type: 'button-hideout', behaviors: ['peek'],
+      geometry(anchor, size) {
+        const area = buttonHideout(anchor, size);
+        return area && area.left + area.width <= root.getBoundingClientRect().right ? area : undefined;
+      },
+    });
+    engine.start();
+    return () => engine.destroy();
+  }, [header, compact]);
+}
+
 export function useMicroBots(hero: RefObject<HTMLElement | null>) {
   const instance = useRef<MascotEngine | null>(null);
   const preview = import.meta.env.DEV && new URLSearchParams(location.search).get('microbots') === 'preview';
@@ -47,15 +90,7 @@ export function useMicroBots(hero: RefObject<HTMLElement | null>) {
     const trailingButton = root.querySelector('[data-microbot-site="hero-submit-edge"]');
     const title = root.querySelector('[data-microbot-site="hero-heading"]');
     const leadIn = root.querySelector('.hero-text .eyebrow');
-    const [minimumInterval, maximumInterval] = config.spawnIntervalMs;
-    const engine = new MascotEngine({
-      spawnInterval: [minimumInterval, maximumInterval],
-      maxActiveEvents: config.maxActiveEvents,
-      pointerRadius: config.pointerRadiusPx,
-    });
-    engine.registerMascot('microbot', microbot);
-    engine.registerBehavior('run', runner({ duration: config.runnerDurationMs }));
-    engine.registerBehavior('peek', peekaboo({ hold: config.peekabooHoldMs }));
+    const engine = createMicroBotEngine();
     engine.registerBehavior('visit', headingVisitor({ hold: config.headingVisitorHoldMs }));
     if (rail) engine.registerHabitat({ id: 'blueprint-rail', element: rail, type: 'horizontal-path', behaviors: ['run'] });
     if (trailingButton) engine.registerHabitat({

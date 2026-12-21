@@ -53,3 +53,30 @@ test('mobile Human Home keeps visitors out of the content and respects viewport 
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 });
+
+test('compact catalog schedules a header runner and Submit peekaboo', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.goto('./#/catalog');
+  const results = page.getByRole('region', { name: 'Catalog results' });
+  const layers = page.locator('[data-micro-mascot-layer]');
+  await page.clock.fastForward(36000);
+  await expect(layers).toHaveCount(0);
+
+  await results.dispatchEvent('wheel', { deltaY: 100 });
+  await expect(page.locator('.catalog-intro')).toHaveAttribute('data-compact', 'true');
+  await page.clock.fastForward(36000);
+  await expect(layers).toHaveAttribute('data-micro-mascot-layer', 'catalog-header-path');
+  await expect(layers).toHaveCSS('pointer-events', 'none');
+  await expect(layers).toHaveCount(0);
+  await page.clock.fastForward(36000);
+  await expect(layers).toHaveAttribute('data-micro-mascot-layer', 'catalog-submit-edge');
+
+  await results.evaluate(el => { el.scrollTop = 0; });
+  await results.dispatchEvent('wheel', { deltaY: -100 });
+  await expect(page.locator('.catalog-intro')).toHaveAttribute('data-compact', 'false');
+  await expect(layers).toHaveCount(0);
+  await page.clock.fastForward(120000);
+  await expect(layers).toHaveCount(0);
+});
