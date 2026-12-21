@@ -23,7 +23,7 @@ export function useCatalogHero(restoredOffset: number) {
       const now = performance.now();
       if (now - last > 220 || Math.sign(distance) !== Math.sign(delta)) distance = 0;
       last = now;
-      if (delta < 0 && (pane!.scrollTop > 1 || small.matches)) {
+      if (delta < 0 && pane!.scrollTop > 1) {
         distance = 0;
         return;
       }

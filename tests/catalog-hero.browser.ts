@@ -45,3 +45,29 @@ test('results intent changes hero state independently of filters, focus and geom
   await page.setViewportSize({ width: 980, height: 550 });
   await expect(hero).toHaveAttribute('data-compact', 'true');
 });
+
+test('changes of direction, sorting and viewport size preserve browsing mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const items = Array.from({ length: 10 }, (_, i) => ({ ...scroll, entry: { ...scroll.entry, id: `123/item-${i}` } }));
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: items } }));
+  await page.goto('./#/catalog');
+  const results = page.locator('.catalog-content');
+  const hero = page.locator('.catalog-intro');
+  await results.hover();
+  await page.mouse.wheel(0, 800);
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(300);
+  const beforeUp = await results.evaluate(el => el.scrollTop);
+  await page.mouse.wheel(0, -60);
+  await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeLessThan(beforeUp);
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  const sort = page.getByRole('combobox', { name: 'Sort' });
+  await sort.selectOption('updated');
+  await results.evaluate(el => { el.scrollTop = 0; });
+  await page.setViewportSize({ width: 1180, height: 880 });
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  await results.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(hero).toHaveAttribute('data-compact', 'false');
+  await expect(sort).toHaveValue('updated');
+});
