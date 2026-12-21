@@ -145,6 +145,12 @@
       },
       "uniqueItems": true,
       "maxItems": 20000
+    },
+    "certifierAccountId": {
+      "description": "Numeric GitHub account ID of the Patternity certification service account. Its stars define the indexing scope and its Issue comments record issuance.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -24,6 +24,7 @@ permissions, and use the existing protected Pages environment.
 6. In a clone containing full protected main history, start an
    authenticated read-only session and run
    `npx tsx scripts/v3/cli.ts prepare-migration <verified-main-SHA> migration-pilot`.
+   Add an ISSUES_JSON argument when certification Issues exist.
    Write the JSON array to a private fixture directory. The trusted legacy
    replay emits screening notes before the JSON array. The migration pilot
    command consumes only the array.
@@ -33,44 +34,52 @@ permissions, and use the existing protected Pages environment.
 
 ## Administrative actions after audit
 
-1. Provision an offline OpenPGP trust root and separate scoped issuer and
-   delegation signing keys. Pin the root outside candidate repositories.
-   Host its signed trust envelope on the protected trust endpoint and
-   configure `ENGISCROLLS_V3_PUBLIC_ROOT` with fingerprint, armored public
-   key, snapshot URL and independently approved minimum sequence. Set an
-   interval at most seven days. Raise the pinned sequence with each
-   accepted production checkpoint to preserve a rollback floor after
-   Actions cache loss. Replace the root only through a separately approved
-   out-of-band provisioning step. Rotate ordinary issuer keys in a signed
-   checkpoint and leave revoked public key tombstones present.
-2. Run the exact legacy replay once for the production migration. Select
-   the trusted production issuer name. Sign only reviewed payloads with
-   the issuer key, using the local GnuPG signing command. Transfer
-   envelopes through the source owner and run `cli.ts install` in the
-   matching signed author worktree with fresh trust. Place historical
-   records as history and the current record in the current slot. Add
-   `ngiscroll` in the authorized source repositories. Leave product
-   repositories alone. Updates thereafter use Issues and author repositories.
-3. Approve the revised Onboarding and certify its exact new source
-   revision using the ordinary Issue flow. The resulting build emits
-   `certified-onboarding.json`. Legacy clients retain `onboarding.json`.
-4. Freeze the last good legacy catalog and all ten compatibility archives.
-   Zip paths relative to the freeze root. Attach it as `legacy.zip` to an
-   explicitly authorized release tagged `engiscrolls-legacy-freeze` and
-   pin SHA-256 of both the ZIP and original `catalog.json` in
+1. Provision an offline OpenPGP trust root and an online snapshot key. Sign a
+   delegation with `cli.ts sign-trust-delegation`. Pin `authority`, the
+   `trustAuthority` digest of the issuer keys and the certification account, in
+   the delegation. The snapshot is hosted in `patternity-certifier/engiscrolls-trust`.
+   That repository's daily `Renew trust snapshot` workflow holds only the online
+   key, in encrypted secrets. It signs a seven-day snapshot and publishes it only
+   after verification against the pinned root. Changing issuer keys or the
+   certification account requires a new root-signed delegation.
+   Commit `scripts/trust/v3-root.json` (fingerprint, armored public key,
+   snapshot URL, minimum sequence) in a reviewed, signed PR. Set
+   `ENGISCROLLS_V3_MINIMUM_SEQUENCE` to the latest accepted sequence after each
+   checkpoint. Rotate issuer keys in signed snapshots and keep revoked key
+   tombstones.
+2. Create the Patternity certification service account. Record its numeric ID
+   as `certifierAccountId` in the snapshot. Keep its token only with the
+   operator who runs `announce`.
+3. As the certification account, open one certification Issue per source
+   repository titled `EngiScrolls certification: <repositoryId>`. Only that
+   Issue counts as the repository's history. Run the legacy replay once:
+   `cli.ts prepare-migration <SHA> <issuer> ISSUES_JSON`, where ISSUES_JSON maps
+   repository IDs to Issue numbers. Sign the payloads with
+   `cli.ts sign-migration PAYLOADS <SHA> ISSUES_JSON <issuer-fpr>`. New
+   decisions use `cli.ts sign PAYLOAD FPR [pinned online STATE]`, which
+   re-verifies the source and decision before signing.
+4. Transfer envelopes to the source owner. The owner runs `cli.ts install` in
+   the signed author worktree with fresh trust, then pushes the certificate
+   commit. Only after placement, run
+   `ENGISCROLLS_CERTIFIER_TOKEN=... cli.ts announce CERTIFICATE pinned online STATE`.
+   It records issuance in the Issue and stars the repository. Add the
+   `engiscroll` topic for public discovery. Leave product repositories alone.
+5. Approve the revised Onboarding and certify its exact new source revision
+   using the ordinary Issue flow. The build emits `certified-onboarding.json`.
+   Legacy clients keep `onboarding.json`.
+6. Freeze the last good legacy catalog and all ten compatibility archives.
+   Zip paths relative to the freeze root. Attach the result as `legacy.zip` to
+   an explicitly authorized release tagged `engiscrolls-legacy-freeze`. Pin
+   the SHA-256 of the ZIP and the original `catalog.json` in
    `ENGISCROLLS_LEGACY_ZIP_SHA256` and `ENGISCROLLS_LEGACY_CATALOG_SHA256`.
-5. Run the v3 build locally with the same trust root, frozen compatibility
-   input and fresh indexing state. Confirm identity equivalence, all
-   legacy archive hashes, public links and certified agent commands.
-   The first-cutover build refuses projection unless all frozen active IDs
-   are present. Keep the staging output and previous successful Pages
-   workflow run ID.
-6. After owner approval, set `ENGISCROLLS_ARCHITECTURE=v3`, dispatch
-   `certification-release.yml` on protected main, and compare the public
-   site and agent-facing links to staging. Set
-   `ENGISCROLLS_V3_FIRST_CUTOVER=no` after acceptance so later revoked or
-   retired IDs can leave the new index without invalidating the old
-   historical archive links.
+7. Run the v3 build locally with the same root and frozen input. Confirm
+   identities, legacy archive hashes, public links, agent commands and the
+   community snapshot. The first-cutover build refuses projection unless
+   every frozen active ID is present. Per-repository failures appear as
+   diagnostics and do not stop the build.
+8. After owner approval, set `ENGISCROLLS_ARCHITECTURE=v3`, dispatch
+   `certification-release.yml` on protected main, and compare with staging.
+   After acceptance, set `ENGISCROLLS_V3_FIRST_CUTOVER=no`.
 
 ## Roll back without changing data
 

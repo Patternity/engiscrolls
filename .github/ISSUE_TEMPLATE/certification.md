@@ -1,11 +1,17 @@
 ---
 name: Certify an EngiScroll revision
 about: Request repository-native certification after the v3 pilot is approved.
-title: 'Certify: '
+title: 'EngiScrolls certification: REPOSITORY_ID'
 ---
 
+Request certification with this template. The Patternity certification
+account then opens the repository's canonical Issue titled
+`EngiScrolls certification: REPOSITORY_ID`; only that Issue counts. Request later revisions with
+a new comment in the same Issue. Maintainer decisions, automated requests and
+the certification account's issuance records are comments in this Issue and
+form its certification history.
+
 Repository URL:
-Stable repository ID:
 Stable owner ID:
 Full source commit SHA:
 Package root:

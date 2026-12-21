@@ -28,6 +28,7 @@ export interface Certificate {
   decision: string;
   contributorId?: number;
   delegation?: string;
+  certificationIssue?: number;
 }
 export interface IssuerKey {
   issuer: string;
@@ -50,6 +51,7 @@ export interface TrustSnapshot {
   certificateRevocations: readonly string[];
   revokedGrants?: readonly string[];
   revisionRevocations: readonly { repositoryId: number; revision: string }[];
+  certifierAccountId?: number;
 }
 export interface RepositoryIdentity { id: number; ownerId: number }
 
