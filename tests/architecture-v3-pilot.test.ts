@@ -8,7 +8,8 @@ import { createMessage, generateKey, readPrivateKey, sign } from 'openpgp';
 import { gitTree } from './fixtures';
 import { blobId, type TreeItem } from '../scripts/github';
 import { certificateBytes, encodeCertificate, type TrustSnapshot } from '../scripts/v3/certificate';
-import { prepareReviewedCertificate, prepareAutomatedCertificate } from '../scripts/v3/prepare';
+import { prepareReviewedCertificate, prepareAutomatedCertificate, verifyPrepared } from '../scripts/v3/prepare';
+import { issuanceText } from '../scripts/v3/certifier';
 import { installCertificate } from '../scripts/v3/install';
 import { acceptTrust, trustBytes, trustEnvelope } from '../scripts/v3/trust';
 import { grantBytes, grantEnvelope } from '../scripts/v3/delegation';
@@ -43,7 +44,7 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
         { ...issuerPublic, issuer: 'pilot', validFrom: previous, validUntil: future, levels: ['human-reviewed'] },
         { ...automaticPublic, issuer: 'automatic', validFrom: previous, validUntil: future, levels: ['automated-validation'], agentOnlyRepositoryIds: [321] },
         { ...delegatedPublic, issuer: 'delegator', validFrom: previous, validUntil: future, levels: [], grantAuthority: true },
-      ], certificateRevocations: [], revisionRevocations: [], revokedGrants: [],
+      ], certificateRevocations: [], revisionRevocations: [], revokedGrants: [], certifierAccountId: 555,
     };
     const signedTrust = await root.sign(trustBytes(trust)).then(sig => trustEnvelope(trust, sig));
     const pinned = { ...rootPublic, minimumSequence: 10 };
@@ -102,21 +103,34 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
       user: { id: 49353940 }, created_at: previous, updated_at: previous,
     };
     let transfers = 0;
-    let automatedIssue: unknown;
+    const certificationIssue = { number: 9, title: 'EngiScrolls certification: 321', state: 'open' };
+    const issuance: unknown[] = [];
+    let automatedComment: unknown;
     globalThis.fetch = async input => {
       const { pathname } = new URL(String(input));
       if (pathname === '/repositories/321') return Response.json(repository);
       if (pathname === '/user/123' || pathname === '/users/fixture') return Response.json(repository.owner);
       if (pathname === '/users/fixture/gpg_keys') return Response.json([{ raw_key: author.publicKey }]);
       if (pathname === '/repos/Patternity/engiscrolls/issues/comments/17') return Response.json(issue);
-      if (pathname === '/repos/Patternity/engiscrolls/issues/90') return Response.json(automatedIssue);
+      if (pathname === '/repos/Patternity/engiscrolls/issues/9') return Response.json(certificationIssue);
+      if (pathname === '/repos/Patternity/engiscrolls/issues/9/comments') return Response.json(issuance);
+      if (pathname === '/user/555') return Response.json({ id: 555, login: 'patternity-certifier', type: 'User' });
+      if (pathname === '/repos/Patternity/engiscrolls/issues') return Response.json([{ ...certificationIssue, user: { id: 555 } }]);
+      if (pathname === '/repos/Patternity/engiscrolls/issues/comments/91') return Response.json(automatedComment);
       const gitPath = pathname.split('/git/')[1];
       if (gitPath && checkedGitHub.has(gitPath)) return Response.json(checkedGitHub.get(gitPath)!());
       return new Response('Not found', { status: 404 });
     };
     const prepared = await prepareReviewedCertificate({ repositoryId: 321, ownerId: 123, authorSignerId: 123,
       revision, packageRoot: '.', issuer: 'pilot', level: 'human-reviewed', decision: 'https://github.com/Patternity/engiscrolls/issues/9#issuecomment-17' });
+    assert.equal(prepared.certificationIssue, 9);
+    assert.equal(await verifyPrepared(prepared), prepared);
+    await assert.rejects(verifyPrepared({ ...prepared, release: '9.9.9' }), /differs/);
     const envelope = await issuer.sign(certificateBytes(prepared)).then(sig => encodeCertificate(prepared, sig));
+    // The certification account records issuance in the repository's Issue after placement.
+    const recorded = new Date().toISOString();
+    issuance.push({ id: 1000, user: { id: 555 }, body: issuanceText(prepared), created_at: recorded, updated_at: recorded },
+      { id: 1001, user: { id: 42 }, body: issuanceText({ ...prepared, certificateId: 'f'.repeat(32) }), created_at: recorded, updated_at: recorded });
     await installCertificate(bare, 321, envelope, trust, true);
     git('add', '.engiscroll');
     git('commit', '-qm', 'Place certified records');
@@ -131,8 +145,23 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
 
     const state = join(temp, 'index');
     const candidate = { id: 321, full_name: repository.full_name, created_at: previous, stargazers_count: 7 };
-    const result = await refreshCatalog({ candidates: [candidate], complete: true, issues: [], trust, run: '1', directory: state });
+    const scope = (candidates: typeof candidate[], complete = true) => ({ candidates, complete, issues: complete ? [] : ['listing interrupted'] });
+    const result = await refreshCatalog({ scope: scope([candidate]), trust, directory: state });
     assert.equal(result.index.cards.length, 1);
+    // An interrupted starred listing keeps the last verified state; a complete one defines the scope.
+    const partial = await refreshCatalog({ scope: scope([], false), trust, directory: state });
+    assert.equal(partial.index.cards.length, 1);
+    assert.equal(partial.index.discoveryComplete, false);
+    const later = new Date().toISOString();
+    issuance.push({ id: 1002, user: { id: 555 }, body: issuanceText({ ...prepared, certificateId: 'e'.repeat(32) }), created_at: later, updated_at: later });
+    const rolledBack = await refreshCatalog({ scope: scope([candidate]), trust, directory: state });
+    assert.equal(rolledBack.index.cards.length, 0);
+    assert.ok(rolledBack.diagnostics.some(item => /superseded/.test(item)));
+    issuance.pop();
+    assert.equal((await refreshCatalog({ scope: scope([candidate]), trust, directory: state })).index.cards.length, 1);
+    const unstarred = await refreshCatalog({ scope: scope([]), trust, directory: state });
+    assert.equal(unstarred.index.cards.length, 0);
+    assert.ok(unstarred.diagnostics.some(item => /no longer starred/.test(item)));
     const catalog = mergeCertifiedCatalog({ schemaVersion: 1, scrolls: [] }, result.index);
     const prompt = agentPrompt(catalog.scrolls[0], 'https://patternity.github.io/engiscrolls/');
     assert.match(prompt, /Inventory SHA-256:/);
@@ -168,14 +197,14 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     const rotation = await root.sign(trustBytes(rotated)).then(sig => trustEnvelope(rotated, sig));
     assert.equal((await acceptTrust(home, pinned, rotation)).snapshot.sequence, 12);
     assert.equal((await acceptTrust(home, pinned)).freshness, 'offline');
-    const revoked = await refreshCatalog({ candidates: [candidate], complete: true, issues: [], trust: update, run: '2', directory: state });
+    const revoked = await refreshCatalog({ scope: scope([candidate]), trust: update, directory: state });
     assert.equal(revoked.index.cards.length, 0);
-    await assert.rejects(refreshCatalog({ candidates: [], complete: false, issues: ['limit'], trust: update, run: '3', directory: state }), /retain/);
+    assert.equal((await refreshCatalog({ scope: scope([], false), trust: update, directory: state })).index.cards.length, 0);
 
     const grant = { version: 1 as const, id: 'a'.repeat(32), scrollId: '123/demo', ownerId: 123,
       repositoryId: 321, contributorId: 123, issuer: 'delegator', authorship: 'agent' as const, validFrom: previous, validUntil: future };
     const delegation = await delegated.sign(grantBytes(grant)).then(sig => grantEnvelope(grant, sig));
-    await assert.rejects(prepareAutomatedCertificate({ issue: 90, revision, packageRoot: '.', issuer: 'pilot', delegation },
+    await assert.rejects(prepareAutomatedCertificate({ issue: 9, comment: 91, revision, packageRoot: '.', issuer: 'pilot', delegation },
       { ...trust, revokedGrants: [grant.id] }), /revoked/i);
 
     repository.full_name = 'fixture/ngscroll-ai-demo';
@@ -186,9 +215,9 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     const agentSignature = await author.sign(Buffer.from(agentPayload));
     checkedGitHub.set('commits/' + agentRevision, () => ({ sha: agentRevision, tree: { sha: agentTree },
       verification: { verified: true, reason: 'valid', payload: agentPayload, signature: agentSignature } }));
-    automatedIssue = { number: 90, state: 'open', user: { id: 123 },
-      body: `EngiScrolls v3 automated request: 321 ${agentRevision} . ${grant.id}` };
-    const candidatePayload = await prepareAutomatedCertificate({ issue: 90, revision: agentRevision, packageRoot: '.',
+    automatedComment = { id: 91, issue_url: 'https://api.github.com/repos/Patternity/engiscrolls/issues/9', user: { id: 123 },
+      body: `EngiScrolls v3 automated request: 321 ${agentRevision} . ${grant.id}`, created_at: previous, updated_at: previous };
+    const candidatePayload = await prepareAutomatedCertificate({ issue: 9, comment: 91, revision: agentRevision, packageRoot: '.',
       issuer: 'automatic', delegation }, trust);
     const agentEnvelope = await automatic.sign(certificateBytes(candidatePayload)).then(sig => encodeCertificate(candidatePayload, sig));
     const { verifyCertificate } = await import('../scripts/v3/certificate');

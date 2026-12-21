@@ -31,14 +31,16 @@ export interface CertifiedCatalog {
   version: 1;
   generatedAt: string;
   expiresAt: string;
-  searchComplete: boolean;
+  discoveryComplete: boolean;
   replaceLegacy?: boolean;
   cards: CertifiedCard[];
 }
 
-export function mergeCertifiedCatalog(legacy: Catalog, certified: CertifiedCatalog, now = Date.now()): Catalog {
-  if (certified.version !== 1 || !Array.isArray(certified.cards) || !(Date.parse(certified.expiresAt) > now))
-    throw new Error('Invalid or expired certified catalog');
+export function mergeCertifiedCatalog(legacy: Catalog, certified: CertifiedCatalog): Catalog {
+  // Expiry is shown to readers but never hides the catalog: cards are not
+  // trust proofs, and agents verify fresh trust themselves.
+  if (certified.version !== 1 || !Array.isArray(certified.cards) || !Number.isFinite(Date.parse(certified.expiresAt)))
+    throw new Error('Invalid certified catalog');
   const current = new Map(legacy.scrolls.map(scroll => [scroll.entry.id, scroll]));
   for (const card of certified.cards) {
     const [ownerId, slug] = card.id.split('/');
@@ -66,7 +68,8 @@ export function mergeCertifiedCatalog(legacy: Catalog, certified: CertifiedCatal
     };
     current.set(card.id, row);
   }
-  return { ...legacy, scrolls: [...current.values()].filter(scroll => !certified.replaceLegacy || scroll.certified) };
+  return { ...legacy, certifiedExpiresAt: certified.expiresAt,
+    scrolls: [...current.values()].filter(scroll => !certified.replaceLegacy || scroll.certified) };
 }
 
 export function certifiedSource(card: CertifiedCard) {

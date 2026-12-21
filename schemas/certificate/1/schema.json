@@ -123,6 +123,12 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 9007199254740991
+    },
+    "certificationIssue": {
+      "description": "Number of the repository's EngiScrolls certification Issue, which records issuance and the current revision.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
     }
   }
 }

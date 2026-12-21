@@ -1,21 +1,35 @@
 # Discovery
 
-Repository Search uses `topic:ngiscroll is:public`. Community projects retain `engiscrolls` and `engiscroll-*`. GitHub caps search at 1,000 results per query and may return incomplete windows. The scanner divides inclusive creation intervals by seconds, paginates at 100 and deduplicates on repository ID. Single-timestamp overflow, count drift, quota errors and exhausted budgets yield partial status. Search completeness describes the observed snapshot, subject to GitHub indexing delay.
+The indexing scope is the list of public repositories starred by the
+Patternity certification service account. The signed trust snapshot names the
+account by its stable numeric GitHub ID (`certifierAccountId`). The indexer
+resolves the current login from that ID, reads
+`GET /users/{login}/starred?per_page=100` with standard `Link` pagination, and
+confirms the login did not change during the listing. Conditional requests
+(ETags) make unchanged pages and Issue histories cheap. An unchanged
+default-branch tip reuses the stored certificate envelopes instead of
+re-reading Git trees.
 
-Repository discovery resolves stable numeric identity and default branch to an exact tip, checks certificate slots and validates candidate authority. Its lightweight output has no document bodies. The scanner is serial to bound concurrency, with bounded retries for transient statuses. Unavailable sources produce diagnostics and never revoke a certificate.
+A star only puts a repository in scope. Every certificate found in
+`.engiscroll/certificates/<slug>/current.json` is verified cryptographically
+against current trust. It must also be the latest issuance that the
+certification account recorded in the repository's certification Issue (see
+the certificate specification). Removing a star takes a repository out of the
+next index after a complete listing. It is not a revocation: certificates stay
+valid until signed trust revokes them.
 
-An unchanged tip can reuse already verified presentation metadata after
-certificate and trust checks. A failed search must not erase the previous
-Pages deployment. Absence from the search snapshot cannot establish a
-deletion, transfer or revocation; explicit signed trust decisions govern
-the latter.
+The GitHub topic `engiscroll` remains for public discovery
+(`npx tsx scripts/v3/cli.ts discover FROM THROUGH`). It is never the catalog
+source. Community projects keep `engiscrolls` and `engiscroll-*`.
 
-The RC refresh command checks ETags, stores source-tip/card checkpoints
-locally under an exclusive lock, and resumes interrupted verification
-for the same discovery set and trust snapshot. Every certificate's
-authority is checked on a fresh refresh even if its presentation metadata
-is cached. Incomplete searches and unavailable source calls fail the
-build, keeping the previous Pages deployment. A completed full scan can
-drop sources no longer returned by GitHub. Since indexing can lag, that
-observation is not a revocation. Trusted expiry still applies to the
-last published index.
+Failure isolation:
+
+- A failing repository, whether unavailable or structurally invalid, adds a
+  diagnostic and keeps its last verified slice.
+- An incomplete starred listing keeps every previously indexed repository
+  that was not seen.
+- Carried records are re-verified against the current trust snapshot, so
+  revocations still apply.
+- A damaged local state file stops the run instead of being replaced.
+- When one ID is certified in several repositories, the record with the
+  latest issuance record wins and the conflict is reported.

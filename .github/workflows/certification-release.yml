@@ -42,11 +42,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ENGISCROLLS_V3_FIRST_CUTOVER: ${{ vars.ENGISCROLLS_V3_FIRST_CUTOVER }}
-          ROOT_JSON: ${{ vars.ENGISCROLLS_V3_PUBLIC_ROOT }}
+          ENGISCROLLS_V3_MINIMUM_SEQUENCE: ${{ vars.ENGISCROLLS_V3_MINIMUM_SEQUENCE }}
           ENGISCROLLS_LEGACY_CATALOG_SHA256: ${{ vars.ENGISCROLLS_LEGACY_CATALOG_SHA256 }}
-        run: |
-          printf '%s\n' "$ROOT_JSON" > "$RUNNER_TEMP/root.json"
-          bash scripts/v3/build-release.sh "$RUNNER_TEMP/legacy" "$RUNNER_TEMP/root.json" "$RUNNER_TEMP/index-state"
+        run: bash scripts/v3/build-release.sh "$RUNNER_TEMP/legacy" "$RUNNER_TEMP/index-state"
       - uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
         if: always()
         with:

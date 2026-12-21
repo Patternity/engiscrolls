@@ -10,7 +10,11 @@ The release candidate runs with `npx tsx scripts/v3/cli.ts`. Issue-bound
 manual or automatic preparation, signing, author-side placement, signed
 trust updates, bounded Git-tree delivery, verified cache reuse and
 incremental lightweight indexing are available. The catalog is opt-in
-until cutover, with legacy URLs and packages preserved. The isolated
+until cutover, with legacy URLs and packages preserved. The indexing scope
+comes from the certification account's stars. Issuance history and the
+current revision come from per-repository certification Issues. The topic
+`engiscroll` is for public discovery only. One repository's failure never
+stops the catalog. The isolated
 preview builds without Pages write permissions.
 
 ## Legacy dependency map

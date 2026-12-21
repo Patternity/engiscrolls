@@ -15,3 +15,17 @@ certification. The native tree reader reserves the repository-root
 `.engiscroll` Git directory as distribution metadata and excludes it from
 source inventories. Its Git object must be a directory. The old registry
 validator retains its original package-root rules.
+
+Each source repository has one canonical certification Issue in
+Patternity/engiscrolls: the only Issue titled
+`EngiScrolls certification: <repositoryId>` that the certification account
+opened.
+Maintainer decisions and Agent Only requests are comments in that Issue. The
+optional `certificationIssue` field names it; otherwise the Issue in the
+decision link is used. After the author places a certificate, the
+certification account comments
+`EngiScrolls v3 issued: <certificateId> <repositoryId> <revision> <packageRoot> <level>`
+in that Issue and stars the repository. For each repository and package root,
+the latest such unedited comment defines the current certificate. This gives
+issuance history and protects against rollback without a separate journal.
+The indexer also keeps a local floor per EngiScroll ID.

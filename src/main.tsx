@@ -160,6 +160,8 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
           {state.status === 'ready' && <p role="status">{visible.length} {visible.length === 1 ? 'EngiScroll' : 'EngiScrolls'}</p>}
           <button className="button" onClick={() => { setFilters(defaults); setExpanded([]); }}>Reset filters</button>
         </div>
+    {state.status === 'ready' && state.data.certifiedExpiresAt && Date.parse(state.data.certifiedExpiresAt) <= Date.now() &&
+      <p className="notice" role="status">The certified index is older than its trust snapshot. Agents must verify fresh trust before use.</p>}
     {state.status === 'loading' && <p role="status">Loading catalog…</p>}
     {state.status === 'error' && <div className="notice" role="alert"><p>The catalog could not be loaded.</p><button className="button" onClick={retry}>Try again</button></div>}
     {state.status === 'ready' && !visible.length && <section className="notice"><h2>{items.length ? 'No matching EngiScrolls' : 'The registry is open'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : 'The first EngiScroll will appear here after its signed revision passes registry validation and maintainer review.'}</p>{!items.length && <a href="#/submit">Submit an EngiScroll →</a>}</section>}

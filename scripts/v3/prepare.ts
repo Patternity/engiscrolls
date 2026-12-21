@@ -7,6 +7,17 @@ import { certificateBytes, type Certificate, type TrustSnapshot } from './certif
 import { verifyGrant } from './delegation';
 import { checkAuthorship } from '../agent-policy';
 import { screenPackage } from '../validate-scroll';
+import { certificationTitle } from './certifier';
+
+const issues = '/repos/Patternity/engiscrolls/issues';
+
+/** Every decision for a repository lives in its one open certification Issue. */
+async function certificationIssue(number: number, repositoryId: number) {
+  const issue = await api<{ number: number; title: string; state: string; pull_request?: unknown }>(`${issues}/${number}`);
+  check(issue.number === number && !issue.pull_request && issue.state === 'open' && issue.title === certificationTitle(repositoryId),
+    `Decision must be recorded in the open Issue titled "${certificationTitle(repositoryId)}"`);
+  return number;
+}
 
 interface ReviewedSource {
   repositoryId: number;
@@ -65,14 +76,15 @@ export async function prepareReviewedCertificate(input: ReviewedSource, trust?: 
   check(input.level === 'human-reviewed' || input.level === 'maintainer-self-approval', 'Manual decision level required');
   const decision = /^https:\/\/github\.com\/Patternity\/engiscrolls\/issues\/[1-9][0-9]*#issuecomment-([1-9][0-9]*)$/.exec(input.decision);
   check(decision, 'Certification decision must link to an EngiScrolls Issue comment');
-  checkManualDecision(input, await api<DecisionComment>(`/repos/Patternity/engiscrolls/issues/comments/${decision[1]}`));
+  checkManualDecision(input, await api<DecisionComment>(`${issues}/comments/${decision[1]}`));
+  const issueNumber = await certificationIssue(Number(/\/issues\/([1-9][0-9]*)#/.exec(input.decision)![1]), repo.id);
   const payload: Certificate = {
     version: 1, policyVersion: 1, issuer: input.issuer, repositoryId: repo.id, ownerId: repo.owner.id,
     id: `${repo.owner.id}/${pkg.manifest.id}`, packageRoot: input.packageRoot, revision: commit.sha,
     release: pkg.manifest.version, manifestVersion: pkg.manifest.schemaVersion,
     inventorySha256: sha256(JSON.stringify(pkg.inventory) + '\n'), delivery: 'github-commit-tree',
     audience, authorship: pkg.manifest.authorship ?? 'human', level: input.level,
-    issuedAt, certificateId: randomBytes(16).toString('hex'), decision: input.decision,
+    issuedAt, certificateId: randomBytes(16).toString('hex'), decision: input.decision, certificationIssue: issueNumber,
     ...(audience === 'agent-only' ? { contributorId: input.authorSignerId, delegation: input.delegation } : {}),
   };
   certificateBytes(payload);
@@ -81,6 +93,7 @@ export async function prepareReviewedCertificate(input: ReviewedSource, trust?: 
 
 interface AutomatedRequest {
   issue: number;
+  comment: number;
   revision: string;
   packageRoot: string;
   issuer: string;
@@ -88,14 +101,15 @@ interface AutomatedRequest {
 }
 
 export async function prepareAutomatedCertificate(input: AutomatedRequest, trust: TrustSnapshot) {
-  check(Number.isSafeInteger(input.issue) && input.issue > 0, 'Invalid certification Issue number');
+  check([input.issue, input.comment].every(value => Number.isSafeInteger(value) && value > 0), 'Invalid certification request reference');
   const issuedAt = new Date().toISOString();
   const grant = await verifyGrant(input.delegation, trust, issuedAt);
-  const issue = await api<{ number: number; body: string; user: { id: number }; pull_request?: unknown; state: string }>(
-    `/repos/Patternity/engiscrolls/issues/${input.issue}`);
+  await certificationIssue(input.issue, grant.repositoryId);
+  const comment = await api<DecisionComment>(`${issues}/comments/${input.comment}`);
   const request = `EngiScrolls v3 automated request: ${grant.repositoryId} ${input.revision} ${input.packageRoot} ${grant.id}`;
-  check(issue.number === input.issue && !issue.pull_request && issue.state === 'open' &&
-    issue.user.id === grant.contributorId && issue.body === request, 'Issue is outside the authorized Agent Only request');
+  check(comment.id === input.comment && comment.issue_url === `https://api.github.com${issues}/${input.issue}` &&
+    comment.user.id === grant.contributorId && comment.created_at === comment.updated_at && comment.body === request,
+  'Comment is outside the authorized Agent Only request');
   const repo = await api<Repository>(`/repositories/${grant.repositoryId}`);
   check(repo.id === grant.repositoryId && repo.owner.id === grant.ownerId && !repo.private &&
     /^[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+$/.test(repo.full_name), 'Repository identity mismatch');
@@ -114,9 +128,44 @@ export async function prepareAutomatedCertificate(input: AutomatedRequest, trust
     inventorySha256: sha256(JSON.stringify(pkg.inventory) + '\n'), delivery: 'github-commit-tree',
     audience: 'agent-only', authorship: grant.authorship, level: 'automated-validation', policyVersion: 1,
     issuedAt, certificateId: randomBytes(16).toString('hex'),
-    decision: `https://github.com/Patternity/engiscrolls/issues/${input.issue}`,
-    contributorId: grant.contributorId, delegation: input.delegation,
+    decision: `https://github.com/Patternity/engiscrolls/issues/${input.issue}#issuecomment-${input.comment}`,
+    certificationIssue: input.issue, contributorId: grant.contributorId, delegation: input.delegation,
   };
   certificateBytes(payload);
   return payload;
+}
+
+const stable = (payload: Certificate) => JSON.stringify(Object.entries(payload)
+  .filter(([key]) => key !== 'issuedAt' && key !== 'certificateId').sort(([a], [b]) => a < b ? -1 : 1));
+
+/**
+ * The signer never trusts a prepared file: it repeats the preparation checks
+ * against GitHub and signs only if every certified field is reproduced.
+ */
+export async function verifyPrepared(payload: Certificate, trust?: TrustSnapshot, now = Date.now()) {
+  certificateBytes(payload);
+  const age = now - Date.parse(payload.issuedAt);
+  check(age >= 0 && age <= 86400_000, 'Prepared payload must be signed within one day of preparation');
+  const reference = /^https:\/\/github\.com\/Patternity\/engiscrolls\/issues\/([1-9][0-9]*)#issuecomment-([1-9][0-9]*)$/.exec(payload.decision);
+  check(reference, 'Only Issue-bound decisions can be signed here; use the migration signer for legacy evidence');
+  let fresh: Certificate;
+  if (payload.level === 'automated-validation') {
+    check(trust && payload.delegation, 'Automated payloads require fresh trust and a delegation');
+    fresh = await prepareAutomatedCertificate({ issue: Number(reference[1]), comment: Number(reference[2]), revision: payload.revision,
+      packageRoot: payload.packageRoot, issuer: payload.issuer, delegation: payload.delegation }, trust);
+  } else {
+    const comment = await api<DecisionComment>(`${issues}/comments/${reference[2]}`);
+    const fields = /^EngiScrolls v3 decision: ([1-9][0-9]*) ([1-9][0-9]*) ([1-9][0-9]*) ([a-f0-9]{40}) (\S+) ([a-z-]+)$/.exec(comment.body);
+    check(fields, 'Decision comment is not an EngiScrolls v3 decision');
+    fresh = await prepareReviewedCertificate({ repositoryId: Number(fields[1]), ownerId: Number(fields[2]),
+      authorSignerId: Number(fields[3]), revision: fields[4], packageRoot: fields[5], level: fields[6] as ReviewedSource['level'],
+      issuer: payload.issuer, decision: payload.decision, delegation: payload.delegation }, trust);
+  }
+  check(stable(fresh) === stable(payload), 'Prepared payload differs from the verified source and decision');
+  return payload;
+}
+
+/** Legacy migration payloads are re-derived from the protected main history before signing. */
+export function sameMigration(prepared: Certificate, fresh: Certificate) {
+  return stable(prepared) === stable(fresh);
 }

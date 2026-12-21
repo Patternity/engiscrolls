@@ -27,3 +27,34 @@ namespace, repository, submitting signer, authorship and validity
 interval. A snapshot can revoke individual grant IDs. Authorized
 automated issuers cannot label their work independently reviewed unless
 the provisioned trust explicitly gives them that separate authority.
+
+## Root custody, online snapshots and the certification account
+
+The production root is pinned in the reviewed, signed repository file
+`scripts/trust/v3-root.json` (fingerprint, armored public key, snapshot URL,
+minimum sequence). It is not taken from mutable repository settings. The
+`ENGISCROLLS_V3_MINIMUM_SEQUENCE` variable can only raise the floor after cache
+loss. Consumers use the same file from a reviewed checkout (`pinned` in CLI
+commands).
+
+The offline root signs a delegation (`EngiScroll Trust Delegation 1`, at most
+400 days) to online snapshot keys. These keys sign the snapshot, which carries
+the delegation in its envelope. A delegation must cover the snapshot's creation
+time. A delegation can pin `authority`, the digest of the issuer keys and the
+certification account. With that pin, an online key can only refresh time and
+sequence and add revocations, which allows automated daily renewal without the
+root key. Envelopes signed directly by the root remain valid.
+
+The snapshot names the certification service account (`certifierAccountId`).
+Its stars define the indexing scope. Its unedited comments in each
+repository's certification Issue record issuance and select the current
+certificate. Indexers and online consumers reject a validly signed but
+superseded certificate. They also reject an issuance record outside seven
+days of `issuedAt`, so a leaked retired key cannot place backdated
+certificates in the catalog.
+
+The `sign` command repeats preparation against GitHub and signs only a
+payload it reproduces. Migration payloads are signed with `sign-migration`,
+which replays the protected legacy history again. State directories and files
+must belong to the current user and must not be group or world writable. A
+lock left by a process that no longer exists is replaced.

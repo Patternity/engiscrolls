@@ -64,7 +64,7 @@ export function githubRepositorySearch(token?: string, cache?: Map<string, Cache
   return async (from, through, page) => {
     const url = new URL('https://api.github.com/search/repositories');
     url.search = new URLSearchParams({
-      q: `topic:ngiscroll is:public created:${utc(from)}..${utc(through)}`,
+      q: `topic:engiscroll is:public created:${utc(from)}..${utc(through)}`,
       sort: 'created', order: 'asc', per_page: String(pageSize), page: String(page),
     }).toString();
     const headers: Record<string, string> = { accept: 'application/vnd.github+json' };

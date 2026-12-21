@@ -73,6 +73,7 @@ export interface Catalog {
   schemaVersion: 1;
   scrolls: Scroll[];
   history?: ScrollRevision[];
+  certifiedExpiresAt?: string;
 }
 
 export const registry = 'https://github.com/Patternity/engiscrolls';

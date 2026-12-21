@@ -53,7 +53,7 @@ for (const size of endpoints) {
       inventorySha256: payload.inventorySha256, issuedAt, decision: payload.decision, stars: candidate.stargazers_count });
   }
   const time = performance.now();
-  const index = { version: 1 as const, generatedAt: issuedAt, expiresAt, searchComplete: true, cards: stable };
+  const index = { version: 1 as const, generatedAt: issuedAt, expiresAt, discoveryComplete: true, cards: stable };
   const catalog = mergeCertifiedCatalog({ schemaVersion: 1, scrolls: [] }, index);
   const items = filterScrolls(catalog.scrolls, { ...defaults, query: 'fixture' });
   if (items.length !== size || items[0].certified!.stars !== Math.min(size - 1, 299)) throw new Error('Unexpected search or sort result');
