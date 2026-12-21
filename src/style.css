@@ -281,7 +281,7 @@ body { overflow-x: clip }
   #root:has(.catalog-layout) {
     display: grid;
     grid-template-rows: auto minmax(min-content, 1fr) auto;
-    height: 100dvh;
+    min-height: 100dvh;
   }
   .main:has(.catalog-layout) {
     display: grid;
@@ -291,8 +291,8 @@ body { overflow-x: clip }
   }
   .catalog-intro .page-heading { padding-top: 1.35rem }
   .catalog-layout .catalog-content {
-    contain: size;
-    min-height: 14rem;
+    align-self: start;
+    height: max(14rem, var(--catalog-pane-height, 14rem));
     overflow: auto;
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
@@ -300,10 +300,10 @@ body { overflow-x: clip }
   }
 }
 
-@media (min-width: 761px) and (max-height: 950px) {
-  .catalog-layout .filters { gap: .85rem }
-  .facet legend { margin-bottom: .15rem }
-  .facet-option { min-height: 29px }
+@media (min-width: 761px) {
+  .catalog-layout .filters { gap: .65rem }
+  .catalog-layout .facet legend { margin-bottom: .15rem }
+  .catalog-layout .facet-option { min-height: 26px }
 }
 
 .author-link { font-weight: 600 }
