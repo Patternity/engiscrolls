@@ -18,6 +18,6 @@ test('pilot certified card resolves its pinned README and copies agent verificat
   const prompt = await page.evaluate(() => navigator.clipboard.readText());
   expect(prompt).toContain('Repository ID: 321');
   expect(prompt).toContain('Inventory SHA-256:');
-  expect(prompt).toContain('/.engiscroll/certificates/demo/current.json');
+  expect(prompt).toContain('/scroll/123/demo/certificate.json');
   expect(prompt).toContain('SKILL.md');
 });

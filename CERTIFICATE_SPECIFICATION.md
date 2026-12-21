@@ -29,3 +29,8 @@ in that Issue and stars the repository. For each repository and package root,
 the latest such unedited comment defines the current certificate. This gives
 issuance history and protects against rollback without a separate journal.
 The indexer also keeps a local floor per EngiScroll ID.
+
+The issuance comment embeds the signed envelope in a `json` code block. The
+index takes the current certificate from the canonical Issue, so placing it in
+the author repository is optional. The release publishes each indexed envelope
+at `scroll/<id>/certificate.json` for agents, which verify it themselves.

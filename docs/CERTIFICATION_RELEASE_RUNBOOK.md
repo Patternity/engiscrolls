@@ -81,6 +81,22 @@ permissions, and use the existing protected Pages environment.
    `certification-release.yml` on protected main, and compare with staging.
    After acceptance, set `ENGISCROLLS_V3_FIRST_CUTOVER=no`.
 
+## Routine certification
+
+The `Certify pending decisions` workflow in `patternity-certifier/engiscrolls-trust`
+runs every ten minutes with the issuer key and the certification account
+token from encrypted secrets:
+
+1. For each `Certification request: <URL>` Issue, it opens the canonical Issue.
+2. For every unedited maintainer decision comment without an issuance record,
+   it re-verifies the source signature, package and decision, signs the
+   certificate, records it with the embedded envelope and stars the
+   repository.
+
+Failures are reported as a comment. Routine certification therefore needs
+only the maintainer's decision comment on GitHub: no local command, no key
+unlock and no author placement.
+
 ## Roll back without changing data
 
 Unset `ENGISCROLLS_ARCHITECTURE` and dispatch the legacy Pages workflow

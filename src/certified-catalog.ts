@@ -25,6 +25,8 @@ export interface CertifiedCard {
   stars: number;
   cover?: string;
   firstPublishedAt?: string;
+  // Present only in the build-time index; published as certificate.json.
+  envelope?: string;
 }
 
 export interface CertifiedCatalog {
@@ -48,7 +50,8 @@ export function mergeCertifiedCatalog(legacy: Catalog, certified: CertifiedCatal
     if (!name || !/^[1-9][0-9]*\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(card.id) || String(card.ownerId) !== ownerId ||
       !(card.packageRoot === '.' || packagePath(card.packageRoot)) ||
       !(card.audience === 'general' || card.audience === 'agent-only') ||
-      !/^https:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\/[a-f0-9]{40}\/\.engiscroll\/certificates\/[a-z0-9-]+\/current\.json$/.test(card.certificate) ||
+      !(/^https:\/\/raw\.githubusercontent\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9_.-]+\/[a-f0-9]{40}\/\.engiscroll\/certificates\/[a-z0-9-]+\/current\.json$/.test(card.certificate) ||
+        card.certificate === `https://patternity.github.io/engiscrolls/scroll/${card.id}/certificate.json`) ||
       !/^[a-f0-9]{40}$/.test(card.revision) || !/^[a-f0-9]{64}$/.test(card.inventorySha256)) throw new Error('Invalid certified catalog card');
     const old = current.get(card.id);
     if (old && old.entry.source.repositoryId !== card.repositoryId) throw new Error('Legacy repository identity mismatch');

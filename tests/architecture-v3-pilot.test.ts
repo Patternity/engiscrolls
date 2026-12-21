@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createMessage, generateKey, readPrivateKey, sign } from 'openpgp';
 import { gitTree } from './fixtures';
 import { blobId, type TreeItem } from '../scripts/github';
-import { certificateBytes, encodeCertificate, type TrustSnapshot } from '../scripts/v3/certificate';
+import { certificateBytes, encodeCertificate, verifyCertificate, type TrustSnapshot } from '../scripts/v3/certificate';
 import { prepareReviewedCertificate, prepareAutomatedCertificate, verifyPrepared } from '../scripts/v3/prepare';
 import { issuanceText } from '../scripts/v3/certifier';
 import { installCertificate } from '../scripts/v3/install';
@@ -106,12 +106,20 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     const certificationIssue = { number: 9, title: 'EngiScrolls certification: 321', state: 'open' };
     const issuance: unknown[] = [];
     let automatedComment: unknown;
-    globalThis.fetch = async input => {
+    const writes: { path: string; body: string }[] = [];
+    globalThis.fetch = async (input, init) => {
       const { pathname } = new URL(String(input));
+      if (init?.method) {
+        writes.push({ path: init.method + ' ' + pathname, body: String(init.body ?? '') });
+        return init.method === 'PUT' ? new Response(null, { status: 204 }) : Response.json({ number: 77, html_url: 'https://github.com/x#issuecomment-1' });
+      }
+      if (pathname === '/user') return Response.json({ id: 555 });
       if (pathname === '/repositories/321') return Response.json(repository);
       if (pathname === '/user/123' || pathname === '/users/fixture') return Response.json(repository.owner);
       if (pathname === '/users/fixture/gpg_keys') return Response.json([{ raw_key: author.publicKey }]);
       if (pathname === '/repos/Patternity/engiscrolls/issues/comments/17') return Response.json(issue);
+      if (pathname === '/repos/Patternity/engiscrolls/issues/comments/2000') return Response.json({ ...issue, id: 2000,
+        body: `EngiScrolls v3 decision: 321 123 123 ${revision} . human-reviewed` });
       if (pathname === '/repos/Patternity/engiscrolls/issues/9') return Response.json(certificationIssue);
       if (pathname === '/repos/Patternity/engiscrolls/issues/9/comments') return Response.json(issuance);
       if (pathname === '/user/555') return Response.json({ id: 555, login: 'patternity-certifier', type: 'User' });
@@ -159,6 +167,30 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     assert.ok(rolledBack.diagnostics.some(item => /superseded/.test(item)));
     issuance.pop();
     assert.equal((await refreshCatalog({ scope: scope([candidate]), trust, directory: state })).index.cards.length, 1);
+    // Unattended certification: a maintainer decision comment is the only human step.
+    const { certifyPending } = await import('../scripts/v3/certify');
+    const { issuanceText: line } = await import('../scripts/v3/certifier');
+    issuance.push({ ...issue, id: 2000, body: `EngiScrolls v3 decision: 321 123 123 ${revision} . human-reviewed` });
+    const unattended = await certifyPending({ trust, token: 'certifier', issuer: 'pilot',
+      sign: async payload => encodeCertificate(payload, await issuer.sign(certificateBytes(payload))) });
+    assert.deepEqual(unattended.failed, []);
+    assert.equal(unattended.certified.length, 1);
+    const recordWrite = writes.find(item => item.path === 'POST /repos/Patternity/engiscrolls/issues/9/comments')!;
+    const recordBody = JSON.parse(recordWrite.body).body as string;
+    const issuedEnvelope = /```json\n(.*)\n```/.exec(recordBody)![1] + '\n';
+    const issuedPayload = (await verifyCertificate(issuedEnvelope, { id: 321, ownerId: 123 }, trust)).payload;
+    assert.equal(recordBody.split('\n')[0], line(issuedPayload));
+    assert.equal(issuedPayload.decision, 'https://github.com/Patternity/engiscrolls/issues/9#issuecomment-2000');
+    assert.ok(writes.some(item => item.path === 'PUT /user/starred/fixture/demo'));
+    issuance.push({ id: 2001, user: { id: 555 }, body: recordBody, created_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+    const writesBefore = writes.length;
+    assert.deepEqual((await certifyPending({ trust, token: 'certifier', issuer: 'pilot', sign: async () => { throw new Error('unexpected'); } })).certified, []);
+    assert.equal(writes.length, writesBefore, 'a recorded decision is not certified twice');
+    // The index takes the Issue-delivered envelope even without repository placement.
+    const issuedIndex = await refreshCatalog({ scope: scope([candidate]), trust, directory: join(temp, 'index-issued') });
+    assert.deepEqual(issuedIndex.index.cards.map(card => card.inventorySha256), [issuedPayload.inventorySha256]);
+    assert.equal(issuedIndex.index.cards[0].envelope, issuedEnvelope);
+    issuance.splice(issuance.findIndex(item => (item as { id: number }).id === 2000), 2);
     const unstarred = await refreshCatalog({ scope: scope([]), trust, directory: state });
     assert.equal(unstarred.index.cards.length, 0);
     assert.ok(unstarred.diagnostics.some(item => /no longer starred/.test(item)));
@@ -220,7 +252,6 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     const candidatePayload = await prepareAutomatedCertificate({ issue: 9, comment: 91, revision: agentRevision, packageRoot: '.',
       issuer: 'automatic', delegation }, trust);
     const agentEnvelope = await automatic.sign(certificateBytes(candidatePayload)).then(sig => encodeCertificate(candidatePayload, sig));
-    const { verifyCertificate } = await import('../scripts/v3/certificate');
     assert.equal((await verifyCertificate(agentEnvelope, { id: 321, ownerId: 123 }, trust)).payload.level, 'automated-validation');
     const upgraded = { ...candidatePayload, level: 'human-reviewed' as const };
     const upgradedEnvelope = await automatic.sign(certificateBytes(upgraded)).then(sig => encodeCertificate(upgraded, sig));

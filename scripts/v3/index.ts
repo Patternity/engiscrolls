@@ -2,7 +2,9 @@ import { check, type Repository } from '../github';
 import { verifyCertificate, type Certificate, type TrustSnapshot } from './certificate';
 import { readCertifiedPackage } from './source';
 import { readRepositoryCertificates } from './repository-certificates';
-import { confirmIssuance, githubReader, type Confirmation } from './certifier';
+import { confirmIssuance, currentEnvelopes, githubReader, type Confirmation } from './certifier';
+import { site } from '../../src/community-model';
+import { scrollPath } from '../../src/catalog';
 import type { Candidate } from './discovery';
 import type { CertifiedCard } from '../../src/certified-catalog';
 import { sha256 } from '../validate-package';
@@ -19,12 +21,13 @@ export interface RepositorySlice {
 }
 type Presentation = Pick<CertifiedCard, 'title' | 'summary' | 'tags' | 'categories' | 'cover' | 'readmeSha256'>;
 
-function card(payload: Certificate, presentation: Presentation, repo: Repository, tip: string, slug: string, stars: number): CertifiedCard {
+function card(payload: Certificate, presentation: Presentation, repo: Repository, envelope: string, stars: number): CertifiedCard {
   const repository = `https://github.com/${repo.full_name}`;
   // Every trust-relevant field comes from the verified payload, never from cached state.
   return { ...presentation, id: payload.id, ownerId: repo.owner.id, repositoryId: repo.id, repository, revision: payload.revision,
     release: payload.release, audience: payload.audience, authorship: payload.authorship, level: payload.level, stars,
-    certificate: `https://raw.githubusercontent.com/${repo.full_name}/${tip}/.engiscroll/certificates/${slug}/current.json`,
+    // The release publishes the verified envelope next to the EngiScroll page.
+    certificate: `${site}${scrollPath(payload.id)}certificate.json`, envelope,
     manifestVersion: payload.manifestVersion, packageRoot: payload.packageRoot, inventorySha256: payload.inventorySha256,
     issuedAt: payload.issuedAt, decision: payload.decision, firstPublishedAt: payload.originalPublicationAt };
 }
@@ -41,7 +44,18 @@ export async function inspectCandidate(candidate: Candidate, trust: TrustSnapsho
   const files = listing.unchanged ? previous!.envelopes : listing.certificates.map(({ slug, envelope }) => ({ slug, envelope }));
   const records: CertifiedRecord[] = [];
   const diagnostics: string[] = [];
-  for (const { slug, envelope } of files) {
+  // Certificates issued in the canonical Issue need no placement in the repository.
+  const issued: { slug: string; envelope: string }[] = [];
+  try {
+    for (const envelope of await currentEnvelopes(read, trust.certifierAccountId!, repo.id)) {
+      const claimed = JSON.parse(Buffer.from(JSON.parse(envelope).message, 'base64').toString('utf8').split('\n')[1]) as Certificate;
+      issued.push({ slug: claimed.id.split('/')[1], envelope });
+    }
+  } catch (error) {
+    diagnostics.push(`issuance: ${error instanceof Error ? error.message : 'unavailable'}`);
+  }
+  const candidates = [...files, ...issued].filter((item, index, all) => all.findIndex(other => other.envelope === item.envelope) === index);
+  for (const { slug, envelope } of candidates) {
     try {
       const { payload } = await verifyCertificate(envelope, { id: repo.id, ownerId: repo.owner.id }, trust);
       check(payload.id === `${repo.owner.id}/${slug}`, 'Certificate slot ID mismatch');
@@ -57,7 +71,7 @@ export async function inspectCandidate(candidate: Candidate, trust: TrustSnapsho
           cover: metadata.cover ? `https://github.com/${repo.full_name}/blob/${payload.revision}/${root}${metadata.cover}` : undefined,
           readmeSha256: sha256(pkg.files.get('README.md')!) };
       }
-      records.push({ slug, envelope, confirmation, card: card(payload, presentation, repo, tip, slug, candidate.stargazers_count) });
+      records.push({ slug, envelope, confirmation, card: card(payload, presentation, repo, envelope, candidate.stargazers_count) });
     } catch (error) {
       diagnostics.push(`${slug}: ${error instanceof Error ? error.message : 'Certificate unavailable'}`);
     }
