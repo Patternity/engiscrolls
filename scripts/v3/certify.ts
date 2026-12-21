@@ -65,7 +65,9 @@ export async function certifyPending(options: {
     for (const record of await issuanceRecords(read, account, issue.number)) {
       if (record.envelope) done.add((JSON.parse(Buffer.from(JSON.parse(record.envelope).message, 'base64').toString('utf8').split('\n')[1]) as Certificate).decision);
     }
-    for (const comment of comments) if (comment.user?.id === account && comment.body?.startsWith(failure)) done.add(comment.body.slice(failure.length).split('\n')[0]);
+    // A reported failure is retried on later runs (it may be transient) but reported only once.
+    const reported = new Set(comments.filter(comment => comment.user?.id === account && comment.body?.startsWith(failure))
+      .map(comment => comment.body.slice(failure.length).split('\n')[0]));
     for (const comment of comments) {
       const fields = decisionText.exec(comment.body ?? '');
       const decision = `https://github.com/Patternity/engiscrolls/issues/${issue.number}#issuecomment-${comment.id}`;
@@ -80,7 +82,7 @@ export async function certifyPending(options: {
         summary.certified.push(`${payload.id}@${payload.revision}`);
       } catch (error) {
         const reason = (error as Error).message.slice(0, 500);
-        await post(`${issues}/${issue.number}/comments`, { body: `${failure}${decision}\n\n${reason}` }).catch(() => undefined);
+        if (!reported.has(decision)) await post(`${issues}/${issue.number}/comments`, { body: `${failure}${decision}\n\n${reason}` }).catch(() => undefined);
         summary.failed.push(`${decision}: ${reason}`);
       }
     }
