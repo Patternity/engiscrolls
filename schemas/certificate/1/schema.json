@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/certificate/1/schema.json",
+  "title": "EngiScroll Certificate 1 payload",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "issuer",
+    "repositoryId",
+    "ownerId",
+    "id",
+    "packageRoot",
+    "revision",
+    "release",
+    "manifestVersion",
+    "inventorySha256",
+    "delivery",
+    "audience",
+    "authorship",
+    "level",
+    "policyVersion",
+    "issuedAt",
+    "certificateId",
+    "decision"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "issuer": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$"
+    },
+    "repositoryId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "ownerId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[1-9][0-9]*/[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "packageRoot": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "release": {
+      "type": "string",
+      "maxLength": 100,
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)([-+][0-9A-Za-z.+-]+)?$"
+    },
+    "manifestVersion": {
+      "enum": [
+        "2.0.0",
+        "2.1.0"
+      ]
+    },
+    "inventorySha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "delivery": {
+      "const": "github-commit-tree"
+    },
+    "audience": {
+      "enum": [
+        "general",
+        "agent-only"
+      ]
+    },
+    "authorship": {
+      "enum": [
+        "human",
+        "agent",
+        "collaborative"
+      ]
+    },
+    "level": {
+      "enum": [
+        "automated-validation",
+        "maintainer-self-approval",
+        "human-reviewed",
+        "independently-verified"
+      ]
+    },
+    "policyVersion": {
+      "const": 1
+    },
+    "issuedAt": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "originalPublicationAt": {
+      "type": "string",
+      "maxLength": 24
+    },
+    "certificateId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "decision": {
+      "type": "string",
+      "maxLength": 300,
+      "pattern": "^https://github\\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/(issues|pull)/[1-9][0-9]*(#issuecomment-[1-9][0-9]*)?$"
+    }
+  }
+}

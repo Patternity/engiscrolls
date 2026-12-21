@@ -1,0 +1,7 @@
+# Discovery
+
+Repository Search uses `topic:ngiscroll is:public`. Community projects retain `engiscrolls` and `engiscroll-*`. GitHub caps search at 1,000 results per query and may return incomplete windows. The scanner divides inclusive creation intervals by seconds, paginates at 100 and deduplicates on repository ID. Single-timestamp overflow, count drift, quota errors and exhausted budgets yield partial status. Search completeness describes the observed snapshot, subject to GitHub indexing delay.
+
+Repository discovery resolves stable numeric identity and default branch to an exact tip, checks certificate slots and validates candidate authority. Its lightweight output has no document bodies. The scanner is serial to bound concurrency, with bounded retries for transient statuses. Unavailable sources produce diagnostics and never revoke a certificate.
+
+An unchanged tip can reuse already verified presentation metadata through the in-process index interface after certificate and trust checks. The CLI currently performs a cold scan. A future production refresh must persist authenticated cache checkpoints, use conditional requests, honor primary and secondary rate limits proactively, distinguish deletions from transient outages, and publish the previous valid index with explicit stale status when search coverage is uncertain. A failed search must not erase the previous Pages deployment.

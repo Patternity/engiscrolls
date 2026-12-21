@@ -1,0 +1,11 @@
+# EngiScroll Certificate 1
+
+The payload schema is `schemas/certificate/1/schema.json`. Its version is independent of the manifest. Current prototype support covers manifests 2.0.0 and 2.1.0. A source signature attests authorship. A detached OpenPGP certificate attests approval of precisely the source commit, package root and SHA-256 inventory.
+
+The envelope is UTF-8 compact JSON with keys `message` and `signature`, in that order, and one LF. `message` is canonical padded Base64. Decode it to binary bytes. These bytes are the ASCII line `EngiScroll Certificate 1` plus LF, compact UTF-8 JSON of the flat payload with keys sorted lexically, and one LF. Integers must be exact safe integers. Strings use ECMAScript JSON escaping. Canonical verification reconstructs and byte-compares the entire envelope, rejecting duplicate properties, alternate encodings, unknown fields and extra whitespace. OpenPGP verifies the binary bytes with exactly one detached armored signature. Key and digest algorithms are handled by the established OpenPGP library.
+
+The GitHub repository and owner IDs identify the source regardless of rename. A fork, transfer or recreation cannot inherit a certificate. `issuedAt` and optional original publication timestamp use UTC ISO with milliseconds. A decision link identifies the recorded review. Signature verification and checking the underlying moderation decision are separate issuer duties.
+
+The inventory preimage is the existing validator's deterministic ordered file list, serialized as compact JSON plus LF. The verifier regenerates it from approved Git blobs and verifies each Git object's integrity through existing readers. GitHub-generated ZIP bytes are irrelevant.
+
+Canonical discovery is the default branch tip resolved to a commit, then `.engiscroll/certificates/<slug>/current.json`. Save the same envelope as `<revision>.json` in that directory for history. Only `current.json` is read by default. Keep certificates outside the certified source tree at the approved revision. The source commit precedes the certificate commit, including when the package root is `.`. A copied Issue comment or envelope retains its signature after deletion but no longer supplies an online discovery path.
