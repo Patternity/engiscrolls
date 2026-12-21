@@ -81,7 +81,7 @@ test('returning to the catalog restores the results pane position', async ({ pag
   await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height - 20);
   await page.mouse.wheel(0, 320);
   await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-  expect((await sidebar.boundingBox())!.y).toBe(sidebarTop);
+  await expect.poll(async () => (await sidebar.boundingBox())!.y).toBeLessThan(sidebarTop);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   await results.evaluate(el => { el.scrollTop = 320; });
   expect(await results.evaluate(el => el.scrollTop)).toBe(320);

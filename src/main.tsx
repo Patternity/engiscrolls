@@ -18,6 +18,7 @@ import { AgentModeRobot } from './AgentModeRobot';
 import { MicroBotPreview, useMicroBots } from './MicroBots';
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
+import { useCatalogHero } from './useCatalogHero';
 import './style.css';
 
 const base = import.meta.env.BASE_URL;
@@ -70,11 +71,13 @@ function Home() {
 }
 
 type CatalogState = { status: 'loading' | 'error' } | { status: 'ready'; data: Catalog };
-function CatalogPage({ state, retry, community, filters, setFilters }: {
+function CatalogPage({ state, retry, community, filters, setFilters, restoredOffset }: {
+  restoredOffset: number;
   state: CatalogState; retry: () => void; community?: CommunitySnapshot;
   filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
 }) {
   const grid = useEngineeringGrid();
+  const hero = useCatalogHero(restoredOffset);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const [resultLimit, setResultLimit] = useState(60);
   const items = state.status === 'ready' ? state.data.scrolls : [];
@@ -93,12 +96,13 @@ function CatalogPage({ state, retry, community, filters, setFilters }: {
     }));
   }
   return <>
-    <section className="catalog-intro engineering-grid" ref={grid}>
-      <div className="catalog-title">
+    <section className="catalog-intro engineering-grid" data-compact={hero.compact} ref={grid}>
+      <div className="catalog-presentation"><div className="catalog-title">
         <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
         <p>Find an approved revision for your engineering task.</p>
       </div>
-      <div className="catalog-search">
+      </div><div className="catalog-search">
+        <h1 className="catalog-toolbar-title">EngiScroll catalog</h1>
         <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
         <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
@@ -138,7 +142,7 @@ function CatalogPage({ state, retry, community, filters, setFilters }: {
           </fieldset>;
         })}
       </aside>
-      <section className="catalog-content" aria-label="Catalog results" tabIndex={0}>
+      <section ref={hero.results} className="catalog-content" aria-label="Catalog results" tabIndex={0}>
         <div className="catalog-summary">
           {state.status === 'ready' && <p role="status">{visible.length} {visible.length === 1 ? 'EngiScroll' : 'EngiScrolls'}</p>}
           <button className="button" onClick={() => { setFilters(defaults); setExpanded([]); }}>Reset filters</button>
@@ -452,7 +456,7 @@ function App() {
         : route === '/catalog' ? (agent
           ? <AgentCatalog items={agentRows} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly}
             community={community} loading={state.status === 'loading'} error={state.status === 'error'} retry={retryCatalog}/>
-          : <CatalogPage state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
+          : <CatalogPage restoredOffset={navigation.position?.catalog ?? 0} state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
         : routeId ? <Detail state={visibleState} id={routeId} community={community} agent={agent} restricted={restricted} switchMode={switchMode}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :
