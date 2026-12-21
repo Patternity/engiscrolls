@@ -6,9 +6,9 @@ A curated registry of reusable engineering knowledge for AI agents. A project of
 
 Authors maintain standalone Markdown and JSON in their own repositories. EngiScrolls reviews independent registry records that pin a repository identity and a full signed commit SHA. GitHub Actions validates approved revisions and packages a static React site for GitHub Pages.
 
-Choose a scroll, review its scope and limitations, and copy or download its Markdown into your agent environment. Supply your own inputs and authorize operations separately.
+Choose a scroll, review its scope and limitations, then use **Copy for Agent** or download the verified package into your agent environment. Supply your own inputs and authorize operations separately.
 
-With Node.js 20.19 or newer, run `npm ci --ignore-scripts`, `npm run catalog`, and `npm run dev`. Run `npm test` and `npm run build` before proposing platform changes. Network-backed validation uses `GITHUB_TOKEN` when available.
+With Node.js 20.19 or newer, run `npm ci --ignore-scripts`, `npm run catalog`, and `npm run dev`. Run `npm test` and `npm run build` before proposing platform changes. `npm run test:browser` runs the Chromium suite against the built site; set `ENGISCROLLS_EXPECT_AUTHORING=1` after a networked `npm run catalog` to include the checks that need the real approved packages. Network-backed validation uses `GITHUB_TOKEN` when available. The trust and publication pipeline is described in the [registry operations guide](docs/OPERATIONS.md).
 
 The platform, specification and templates are MIT-licensed. Authors retain ownership and choose licenses that permit the registry to display and distribute approved content. See [governance](GOVERNANCE.md) and [security](SECURITY.md).
 

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Catalog } from '../src/model';
+import type { Catalog, LegacyEntry } from '../src/model';
 import { scroll } from './fixtures';
 import { canSelfPublish } from '../scripts/policy';
 import { buildCommunity, discoverProjects } from '../scripts/community';
@@ -163,4 +163,39 @@ test('public GitHub snapshots resolve stable identities, associate projects and 
   assert(JSON.stringify(catalog) === untouched);
   assert.equal(canSelfPublish(123, []), false);
   assert.equal((await discoverProjects('engiscrolls', async <T>() => ({ items: [], total_count: 0 } as T))).status, 'available');
+});
+
+test('a preference change never replaces an unreadable file or bypasses an existing lock', async () => {
+  const home = await mkdtemp(join(tmpdir(), 'engiscrolls-preferences-guard-'));
+  try {
+    const { mkdir, readFile } = await import('node:fs/promises');
+    const future = '{"version":2,"accounts":{"124":{"feedback":"automatic"}}}\n';
+    await writeFile(join(home, 'preferences.json'), future, { mode: 0o600 });
+    await assert.rejects(setPreference(home, 123, 'feedback', 'disabled'), /invalid or unsupported/);
+    assert.equal(await readFile(join(home, 'preferences.json'), 'utf8'), future);
+    await rm(join(home, 'preferences.json'));
+    await mkdir(join(home, 'preferences.lock'));
+    await assert.rejects(setPreference(home, 123, 'feedback', 'disabled'), /preferences\.lock/);
+  } finally { await rm(home, { recursive: true, force: true }); }
+});
+
+test('repository popularity and author profiles cover scrolls beyond the bounded topic searches', async () => {
+  const legacy = scroll.entry as LegacyEntry;
+  const scrolls = Array.from({ length: 20 }, (_, index) => ({ ...scroll,
+    entry: { ...legacy, id: `${1000 + index}/demo`, owner: { githubId: 1000 + index, login: 'owner-' + index },
+      source: { ...legacy.source, repositoryId: 2000 + index } } }));
+  const searches: string[] = [];
+  const read = async <T>(path: string) => {
+    if (path.startsWith('/search')) { searches.push(path); return { items: [], total_count: 0, incomplete_results: false } as T; }
+    const user = /^\/user\/([0-9]+)$/.exec(path);
+    if (user) return { id: Number(user[1]), login: 'owner-' + (Number(user[1]) - 1000), type: 'User', public_repos: 1, followers: 0 } as T;
+    const id = Number(/^\/repositories\/([0-9]+)$/.exec(path)![1]);
+    return { id, full_name: 'owner/repo-' + id, private: false, owner: { id: id - 1000 }, description: null, language: null,
+      stargazers_count: 1, forks_count: 0, updated_at: '2026-01-03T00:00:00Z', license: null, has_issues: true } as T;
+  };
+  const snapshot = await buildCommunity({ schemaVersion: 1, scrolls }, read);
+  assert.equal(Object.keys(snapshot.repos).length, 20);
+  assert.equal(Object.keys(snapshot.authors).length, 20);
+  assert.equal(Object.keys(snapshot.byScroll).length, 16);
+  assert.equal(searches.length, 17);
 });

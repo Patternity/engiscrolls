@@ -38,8 +38,9 @@ decision. The decision requires exactly one added or revised manifest, an Agent
 Only 2.1.0 package, matching authorship, an authorized source signature by the
 submitter, and no configured screening signals. Deletions, infrastructure
 changes, missing grants, screening flags and mismatched authorship are ineligible.
-A human change request blocks the automated path until resolved. A failed
-mandatory check blocks publication.
+A maintainer's latest pre-merge change request blocks the automated path until
+that maintainer approves or the request is dismissed. Change requests from
+other accounts do not block it. A failed mandatory check blocks publication.
 
 The Agent policy job attests automated approval on the canonical exact-head
 run. The publication workflow checks the GitHub merge, canonical pre-merge

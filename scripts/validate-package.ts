@@ -9,7 +9,7 @@ import remarkParse from 'remark-parse';
 import manifestV2 from '../schemas/manifest/2.0.0/schema.json';
 import manifestV21 from '../schemas/manifest/2.1.0/schema.json';
 import requirementsSchema from '../schemas/requirements/1.0.0/schema.json';
-import { api, blobId, check, shaPattern, type TreeItem } from './github';
+import { check, readBlob, readTree, shaPattern, type TreeItem } from './github';
 import { localReference, packagePath, type PackageManifest, type Requirements } from '../src/package-model';
 
 const ajv = new Ajv2020({ strict: true, validateFormats: false });
@@ -154,29 +154,10 @@ export function validatePackage(input: ReadonlyMap<string, Buffer>, expectedId?:
   return { manifest, requirements, files, inventory, ordered };
 }
 
-async function tree(repository: string, sha: string) {
-  check(shaPattern.test(sha), 'Invalid Git tree ID');
-  const result = await api<{ sha: string; tree: TreeItem[]; truncated: boolean }>(`${repository}/git/trees/${sha}`);
-  check(result.sha === sha && !result.truncated, 'Missing or truncated Git tree');
-  const ordered = [...result.tree].sort((a, b) => Buffer.compare(
-    Buffer.from(a.path + (a.type === 'tree' ? '/' : '')), Buffer.from(b.path + (b.type === 'tree' ? '/' : ''))));
-  const parts: Buffer[] = [];
-  const names = new Set<string>();
-  for (const item of ordered) {
-    check(item.path && !item.path.includes('/') && !item.path.includes('\0') && !names.has(item.path) &&
-      /^(?:040000|100644|100755|120000|160000)$/.test(item.mode) && shaPattern.test(item.sha), 'Invalid Git tree object');
-    names.add(item.path);
-    parts.push(Buffer.from(item.mode.replace(/^0/, '') + ' ' + item.path + '\0'), Buffer.from(item.sha, 'hex'));
-  }
-  const bytes = Buffer.concat(parts);
-  check(createHash('sha1').update(`tree ${bytes.length}\0`).update(bytes).digest('hex') === sha, 'Signed Git tree integrity mismatch');
-  return result.tree;
-}
-
 export async function readPackage(repository: string, root: string, directory: string) {
   check(directory === '.' || packagePath(directory), 'Invalid package root');
   for (const part of directory === '.' ? [] : directory.split('/')) {
-    const item = (await tree(repository, root)).find(node => node.path === part);
+    const item = (await readTree(repository, root)).find(node => node.path === part);
     check(item?.type === 'tree' && item.mode === '040000', 'Package root is not a Git directory');
     root = item.sha;
   }
@@ -186,7 +167,7 @@ export async function readPackage(repository: string, root: string, directory: s
   let directories = 0;
   async function walk(sha: string, prefix: string) {
     check(++directories <= limits.count, 'Package directory count exceeds limit');
-    for (const item of await tree(repository, sha)) {
+    for (const item of await readTree(repository, sha)) {
       const path = prefix + item.path;
       check(!item.path.includes('/') && packagePath(path), 'Invalid package path in Git tree');
       if (item.type === 'tree' && item.mode === '040000') {
@@ -202,14 +183,7 @@ export async function readPackage(repository: string, root: string, directory: s
     }
   }
   await walk(root, '');
-  for (const [path, item] of items) {
-    const blob = await api<{ sha: string; content: string; encoding: string; size: number }>(
-      `${repository}/git/blobs/${item.sha}`, item.size! * 2 + 4096);
-    const bytes = Buffer.from(blob.content, 'base64');
-    check(blob.encoding === 'base64' && blob.sha === item.sha && blob.size === item.size &&
-      bytes.length === item.size && blobId(bytes) === item.sha, 'Package blob integrity mismatch');
-    files.set(path, bytes);
-  }
+  for (const [path, item] of items) files.set(path, await readBlob(repository, item.sha, item.size!));
   return files;
 }
 

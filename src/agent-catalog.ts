@@ -13,6 +13,17 @@ export function publicationValidation(approval?: Scroll['approvalType']) {
   return { automated: true, humanReviewed: approval === 'independent', independentlyVerified: false };
 }
 
+// One wording for each moderation path keeps every view consistent with the
+// community trust policy. An unknown value is shown as such, never as approval.
+export function approvalLabel(approval?: Scroll['approvalType']) {
+  switch (approval) {
+    case 'independent': return 'Independent maintainer approval';
+    case 'maintainer-self': return 'Maintainer self-approval';
+    case 'agent-policy': return 'Automated Validation';
+    default: return 'Unclassified moderation';
+  }
+}
+
 export function agentOnlyIndex(catalog: Catalog, historical: Scroll[] = []) {
   function records(scrolls: Scroll[]) {
     return scrolls.flatMap(scroll => {

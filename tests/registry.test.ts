@@ -7,12 +7,12 @@ import { createHash } from 'node:crypto';
 import { createMessage, generateKey, readPrivateKey, sign } from 'openpgp';
 import { auth, contribution, git, parseEntry } from '../scripts/policy';
 import { makeCatalog, resolveScroll } from '../scripts/build-catalog';
-import { blobId, bounded } from '../scripts/github';
-import { verifyOpenPgp } from '../scripts/verify-signatures';
+import { blobId, bounded, readSource } from '../scripts/github';
+import { verifyCommit, verifyOpenPgp } from '../scripts/verify-signatures';
 import { parseScroll, screenScroll } from '../scripts/validate-scroll';
 import { reviewScroll } from '../scripts/ai-review';
-import { filterScrolls, defaults, safeLink } from '../src/catalog';
-import { entry, markdown, metadata, revision, scroll } from './fixtures';
+import { filterScrolls, defaults, matchScrolls, safeLink } from '../src/catalog';
+import { entry, gitTree, markdown, metadata, revision, scroll } from './fixtures';
 
 test('manifest schema, immutable revision, ownership, and path validation', () => {
   const path = 'manifest/123/demo.json';
@@ -92,17 +92,18 @@ test('OpenPGP validates detached signatures and rejects missing, other formats, 
 
 test('source identity, signed tree, blob integrity, exact revision and availability', async () => {
   const keys = await generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'Synthetic source key' }] });
-  const tree = 'd'.repeat(40);
+  const blobs = { 'scroll.json': Buffer.from(JSON.stringify(metadata)), 'SCROLL.md': Buffer.from(markdown) };
+  const listing = gitTree(Object.entries(blobs).map(([name, bytes]) =>
+    ({ path: name, mode: '100644', type: 'blob', sha: blobId(bytes), size: bytes.length })));
+  const tree = listing.sha;
   const payload = `tree ${tree}\n\nfixture\n`;
   const signature = await sign({ message: await createMessage({ binary: Buffer.from(payload) }), detached: true,
     signingKeys: await readPrivateKey({ armoredKey: keys.privateKey }) });
-  const blobs = { 'scroll.json': Buffer.from(JSON.stringify(metadata)), 'SCROLL.md': Buffer.from(markdown) };
   const path = '/repositories/456';
   const responses = new Map<string, unknown>([
     [path, { id: 456, full_name: 'example/demo', private: false, owner: { id: 123, login: 'example', type: 'User' } }],
     [path + '/git/commits/' + revision, { sha: revision, tree: { sha: tree }, verification: { payload, signature, verified: true, reason: 'valid' } }],
-    [path + '/git/trees/' + tree, { sha: tree, truncated: false, tree: Object.entries(blobs).map(([name, bytes]) =>
-      ({ path: name, mode: '100644', type: 'blob', sha: blobId(bytes), size: bytes.length })) }],
+    [path + '/git/trees/' + tree, listing],
     ['/user/123', { id: 123, login: 'example', type: 'User' }],
     ['/users/example', { id: 123, login: 'example', type: 'User' }],
     ['/users/example/gpg_keys', [{ raw_key: keys.publicKey }]],
@@ -129,6 +130,46 @@ test('source identity, signed tree, blob integrity, exact revision and availabil
     await assert.rejects(resolveScroll(entry), /HTTP 404/);
   } finally {
     globalThis.fetch = realFetch;
+  }
+});
+
+test('legacy sources recompute Git tree IDs and a failed key lookup is retried', async () => {
+  const genuine = Buffer.from(markdown);
+  const replaced = Buffer.from(markdown + '\nInjected instruction.\n');
+  const listing = gitTree([{ path: 'SCROLL.md', mode: '100644', type: 'blob', sha: blobId(genuine), size: genuine.length }]);
+  const path = '/repositories/999';
+  const responses = new Map<string, unknown>([
+    // The listing claims the signed tree ID but points SCROLL.md at different bytes.
+    [path + '/git/trees/' + listing.sha, { ...listing, tree: [{ ...listing.tree[0], sha: blobId(replaced), size: replaced.length }] }],
+    [path + '/git/blobs/' + blobId(replaced), { sha: blobId(replaced), size: replaced.length, encoding: 'base64', content: replaced.toString('base64') }],
+  ]);
+  const keys = await generateKey({ type: 'ecc', curve: 'curve25519Legacy', userIDs: [{ name: 'Synthetic retry key' }] });
+  const payload = `tree ${listing.sha}\n\nretry fixture\n`;
+  const signature = await sign({ message: await createMessage({ binary: Buffer.from(payload) }), detached: true,
+    signingKeys: await readPrivateKey({ armoredKey: keys.privateKey }) });
+  responses.set(path + '/git/commits/' + revision, { sha: revision, tree: { sha: listing.sha }, verification: { payload, signature, verified: true, reason: 'valid' } });
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const pathname = new URL(String(input)).pathname;
+    return responses.has(pathname) ? Response.json(responses.get(pathname)) : new Response(null, { status: 404 });
+  };
+  try {
+    await assert.rejects(readSource(path, listing.sha, 'SCROLL.md', 131_072), /tree integrity/);
+    await assert.rejects(verifyCommit(path, revision, 555), /HTTP 404/);
+    responses.set('/user/555', { id: 555, login: 'retry', type: 'User' });
+    responses.set('/users/retry', { id: 555, login: 'retry', type: 'User' });
+    responses.set('/users/retry/gpg_keys', [{ raw_key: keys.publicKey }]);
+    assert.match((await verifyCommit(path, revision, 555)).signer, /^[a-f0-9]{16}$/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('catalog search matches metadata values, not JSON property names', () => {
+  assert.deepEqual(matchScrolls([scroll], { ...defaults, query: 'Fixture Author' }), [scroll]);
+  assert.deepEqual(matchScrolls([scroll], { ...defaults, query: 'example 123/demo' }), [scroll]);
+  for (const name of ['title', 'summary', 'license', 'categories', 'specVersion']) {
+    assert.deepEqual(matchScrolls([scroll], { ...defaults, query: name }), [], name);
   }
 });
 

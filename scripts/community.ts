@@ -51,11 +51,13 @@ export async function discoverProjects(topic: string, read: Read = api): Promise
 export async function buildCommunity(catalog: Catalog, read: Read = api, now = new Date()): Promise<CommunitySnapshot> {
   const snapshot: CommunitySnapshot = { version: 1, generatedAt: now.toISOString(),
     projects: await discoverProjects(communityTopic, read), byScroll: {}, authors: {}, repos: {} };
-  const owners = new Set<number>();
-  const repos = new Set<number>();
+  // Repository and profile reads are one request per distinct identity and
+  // feed the default popularity sort, so they cover the whole catalog. Topic
+  // searches use GitHub's stricter search quota and stay bounded; scrolls
+  // beyond the bound show their project index as unavailable.
+  const owners = new Set(catalog.scrolls.map(({ entry }) => entry.owner.githubId));
+  const repos = new Set(catalog.scrolls.map(({ entry }) => entry.source.repositoryId));
   for (const { entry } of catalog.scrolls.slice(0, maximum)) {
-    owners.add(entry.owner.githubId);
-    repos.add(entry.source.repositoryId);
     snapshot.byScroll[entry.id] = await discoverProjects(await scrollTopic(entry.id), read);
   }
   await Promise.all([

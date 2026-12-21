@@ -89,6 +89,20 @@ export async function preferencesFor(home: string, id: number): Promise<Preferen
   return { ...defaultModes, ...file?.accounts[String(id)] };
 }
 
+// Reading for authorization treats an invalid file as "ask". Writing must not
+// silently replace it, because that would discard other accounts' settings.
+async function existingPreferences(path: string) {
+  let text: string;
+  try { text = await readFile(path, 'utf8'); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return empty();
+    throw error;
+  }
+  const file = parsePreferences(text);
+  check(file, 'Existing preferences.json is invalid or unsupported; review or remove it before changing preferences');
+  return file;
+}
+
 export async function setPreference(home: string, id: number, scope: keyof Preferences, value?: FeedbackMode) {
   check(accountId.test(String(id)) && Number.isSafeInteger(id), 'Invalid authenticated account ID');
   check(value === undefined || (scope === 'feedback' ? ['ask', 'automatic', 'disabled'] : ['ask', 'disabled']).includes(value),
@@ -99,9 +113,14 @@ export async function setPreference(home: string, id: number, scope: keyof Prefe
   try { check(await trustedPath(path, false), 'Preferences file must be owned and protected'); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   const lock = join(home, 'preferences.lock');
-  await mkdir(lock, { mode: 0o700 });
+  try { await mkdir(lock, { mode: 0o700 }); }
+  catch (error) {
+    check((error as NodeJS.ErrnoException).code !== 'EEXIST',
+      'Another preference update is running or a stale preferences.lock remains; remove it after checking');
+    throw error;
+  }
   try {
-    const file = await readFileForHome(home) ?? empty();
+    const file = await existingPreferences(path);
     const settings = { ...file.accounts[id] };
     if (value === undefined) delete settings[scope];
     else if (scope === 'feedback') settings.feedback = value;
