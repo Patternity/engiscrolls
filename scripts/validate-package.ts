@@ -154,7 +154,9 @@ export function validatePackage(input: ReadonlyMap<string, Buffer>, expectedId?:
   return { manifest, requirements, files, inventory, ordered };
 }
 
-export async function readPackage(repository: string, root: string, directory: string) {
+export async function readPackage(
+  repository: string, root: string, directory: string, repositoryCertification = false,
+) {
   check(directory === '.' || packagePath(directory), 'Invalid package root');
   for (const part of directory === '.' ? [] : directory.split('/')) {
     const item = (await readTree(repository, root)).find(node => node.path === part);
@@ -168,6 +170,10 @@ export async function readPackage(repository: string, root: string, directory: s
   async function walk(sha: string, prefix: string) {
     check(++directories <= limits.count, 'Package directory count exceeds limit');
     for (const item of await readTree(repository, sha)) {
+      if (repositoryCertification && directory === '.' && prefix === '' && item.path === '.engiscroll') {
+        check(item.type === 'tree' && item.mode === '040000', 'Certificate metadata must be a Git directory');
+        continue;
+      }
       const path = prefix + item.path;
       check(!item.path.includes('/') && packagePath(path), 'Invalid package path in Git tree');
       if (item.type === 'tree' && item.mode === '040000') {

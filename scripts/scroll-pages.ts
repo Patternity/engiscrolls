@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { certifiedShardPaths, mergeCertifiedCatalog, type CertifiedCatalog } from '../src/certified-catalog';
 import type { Catalog, Scroll } from '../src/model';
 import { scrollPath } from '../src/catalog';
 import { onboardingId, type Resolution } from '../src/resolution';
@@ -49,6 +50,29 @@ export async function writeScrollPages(directory: string) {
     const resolution = readFileSync(join(directory, scroll.package!.archive.replace(/package\.zip$/, 'resolution.json')), 'utf8');
     writeFileSync(join(target, 'package.json'), resolution);
     if (scroll.entry.id === onboardingId) writeFileSync(join(directory, 'onboarding.json'), resolution);
+  }
+  const certifiedFile = join(directory, 'certified-catalog.json');
+  if (existsSync(certifiedFile)) {
+    const certified: CertifiedCatalog & { shards?: unknown } = JSON.parse(readFileSync(certifiedFile, 'utf8'));
+    const shards = certifiedShardPaths(certified.shards);
+    if (shards.length) certified.cards = shards.flatMap(shard => JSON.parse(readFileSync(join(directory, shard), 'utf8')));
+    for (const { certified: card } of mergeCertifiedCatalog(catalog, certified).scrolls) {
+      if (!card) continue;
+      const target = join(directory, scrollPath(card.id));
+      mkdirSync(target, { recursive: true });
+      writeFileSync(join(target, 'certificate-resolution.json'), JSON.stringify(card) + '\n');
+      if (card.id === onboardingId) writeFileSync(join(directory, 'certified-onboarding.json'), JSON.stringify(card) + '\n');
+      const path = join(target, 'index.html');
+      if (existsSync(path)) continue;
+      const title = card.audience === 'agent-only' ? 'Agent Only EngiScroll' : escape(card.title);
+      const html = `<main class="shell main"><header class="page-heading"><h1>${title}</h1></header>
+<p><a href="${escape(scrollPath(card.id) + 'certificate-resolution.json')}">Certified package metadata JSON</a></p>
+<p><a href="${escape(card.certificate)}">Pinned certificate</a></p>
+<p>Approved Git revision: <code>${escape(card.revision)}</code></p></main>`;
+      writeFileSync(path, template.replace('<head>', '<head><base href="../../../">')
+        .replace('<title>EngiScrolls</title>', () => `<title>${title} · EngiScrolls</title>`)
+        .replace('<div id="root"></div>', () => `<div id="root">${html}</div>`));
+    }
   }
   const packages = join(directory, 'packages', onboardingId);
   if (!existsSync(packages)) return;

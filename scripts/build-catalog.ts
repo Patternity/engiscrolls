@@ -6,7 +6,7 @@ import { checkAuthorship } from './agent-policy';
 import { verifyCommit } from './verify-signatures';
 import { publishPackage } from './distribute';
 import { readPackage, validatePackage, sha256 } from './validate-package';
-import { markdownLimit, metadataLimit, parseScroll, screenScroll } from './validate-scroll';
+import { markdownLimit, metadataLimit, parseScroll, screenPackage, screenScroll } from './validate-scroll';
 
 export async function resolveScroll(entry: Entry, expectedSigner?: number, distribute = false): Promise<Scroll & { signerAccount: number; screeningFlags: string[] }> {
   const repositoryPath = '/repositories/' + entry.source.repositoryId;
@@ -36,15 +36,8 @@ export async function resolveScroll(entry: Entry, expectedSigner?: number, distr
     const m = pkg.manifest;
     checkAuthorship(repository.full_name, m);
     const markdown = pkg.files.get('SCROLL.md')!;
-    // Exact schema declarations have already been validated and do not request network access.
-    const flags = new Set([...pkg.files].flatMap(([path, text]) => {
-      if (path === 'scroll.json' || path === 'requirements.json') {
-        const { $schema: _schema, ...fields } = JSON.parse(text);
-        return screenScroll(JSON.stringify(fields));
-      }
-      return screenScroll(text);
-    }));
-    console.log(`Screening ${entry.id}: ${flags.size ? [...flags].join(', ') : 'no configured signals matched'}`);
+    const flags = screenPackage(pkg.files);
+    console.log(`Screening ${entry.id}: ${flags.length ? [...flags].join(', ') : 'no configured signals matched'}`);
     return { entry, signerAccount, screeningFlags: [...flags], metadata: { specVersion: m.schemaVersion,
       audience: m.audience ?? 'general', authorship: m.authorship, id: m.id, title: m.title, summary: m.description,
       authors: m.authors, version: m.version, categories: m.categories, tags: m.tags, license: m.license,

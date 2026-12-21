@@ -1,0 +1,152 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "sequence",
+    "generatedAt",
+    "expiresAt",
+    "keys",
+    "certificateRevocations",
+    "revisionRevocations"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "generatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24
+    },
+    "expiresAt": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 24
+    },
+    "keys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "issuer",
+          "fingerprint",
+          "publicKey",
+          "validFrom",
+          "validUntil",
+          "levels"
+        ],
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fingerprint": {
+            "type": "string",
+            "pattern": "^(?:[A-F0-9]{40}|[A-F0-9]{64})$"
+          },
+          "publicKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 16384
+          },
+          "validFrom": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "validUntil": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "automated-validation",
+                "maintainer-self-approval",
+                "human-reviewed",
+                "independently-verified"
+              ]
+            },
+            "uniqueItems": true,
+            "maxItems": 4
+          },
+          "agentOnlyRepositoryIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "uniqueItems": true,
+            "maxItems": 20000
+          },
+          "revoked": {
+            "type": "boolean"
+          },
+          "grantAuthority": {
+            "type": "boolean"
+          },
+          "agentOnly": {
+            "type": "boolean"
+          }
+        }
+      },
+      "uniqueItems": true,
+      "maxItems": 128
+    },
+    "certificateRevocations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{32}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 20000
+    },
+    "revisionRevocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repositoryId",
+          "revision"
+        ],
+        "properties": {
+          "repositoryId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          }
+        }
+      },
+      "uniqueItems": true,
+      "maxItems": 20000
+    },
+    "revokedGrants": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{32}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 20000
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/trust/1/schema.json"
+}

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import Ajv2020 from 'ajv/dist/2020';
 import schema from '../../schemas/certificate/1/schema.json';
+import { verifyGrant } from './delegation';
 import { packagePath } from '../../src/package-model';
 import { createMessage, readKey, readSignature, verify } from 'openpgp';
 
@@ -25,6 +26,8 @@ export interface Certificate {
   originalPublicationAt?: string;
   certificateId: string;
   decision: string;
+  contributorId?: number;
+  delegation?: string;
 }
 export interface IssuerKey {
   issuer: string;
@@ -33,8 +36,10 @@ export interface IssuerKey {
   validFrom: string;
   validUntil: string;
   levels: readonly Level[];
+  agentOnly?: boolean;
   agentOnlyRepositoryIds?: readonly number[];
   revoked?: boolean;
+  grantAuthority?: boolean;
 }
 export interface TrustSnapshot {
   version: 1;
@@ -43,6 +48,7 @@ export interface TrustSnapshot {
   expiresAt: string;
   keys: readonly IssuerKey[];
   certificateRevocations: readonly string[];
+  revokedGrants?: readonly string[];
   revisionRevocations: readonly { repositoryId: number; revision: string }[];
 }
 export interface RepositoryIdentity { id: number; ownerId: number }
@@ -69,6 +75,9 @@ export function certificateBytes(payload: Certificate) {
   requireValue(validate(payload), 'Invalid certificate payload');
   requireValue(payload.id.startsWith(payload.ownerId + '/'), 'Owner namespace mismatch');
   requireValue(payload.packageRoot === '.' || packagePath(payload.packageRoot), 'Invalid package root');
+  requireValue(payload.audience === 'agent-only' ? !!payload.delegation && !!payload.contributorId && payload.authorship !== 'human' &&
+    payload.level !== 'maintainer-self-approval' : !payload.delegation && payload.contributorId === undefined && payload.level !== 'automated-validation',
+  'Invalid certificate delegation or audience');
   const issued = timestamp(payload.issuedAt);
   if (payload.originalPublicationAt) requireValue(timestamp(payload.originalPublicationAt) <= issued, 'Publication postdates issue');
   return Buffer.from(prefix + encodeFields({ ...payload }) + '\n', 'utf8');
@@ -78,14 +87,18 @@ export function encodeCertificate(payload: Certificate, signature: string) {
   return encodeFields({ message: certificateBytes(payload).toString('base64'), signature }) + '\n';
 }
 
-/** The caller first validates the source and establishes the decision in a trusted process. */
-export function signCertificate(payload: Certificate, fingerprint: string) {
+export function signBytes(bytes: Buffer, fingerprint: string) {
   requireValue(/^(?:[A-F0-9]{40}|[A-F0-9]{64})$/.test(fingerprint), 'Expected an explicit OpenPGP fingerprint');
   const result = spawnSync('gpg', ['--local-user', fingerprint, '--armor', '--detach-sign', '--output', '-'], {
-    input: certificateBytes(payload), encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'], timeout: 120_000,
+    input: bytes, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'], timeout: 120_000,
   });
   requireValue(result.status === 0 && result.stdout.startsWith('-----BEGIN PGP SIGNATURE-----'), 'OpenPGP signing failed');
-  return encodeCertificate(payload, result.stdout);
+  return result.stdout;
+}
+
+/** The caller first validates the source and establishes the decision in a trusted process. */
+export function signCertificate(payload: Certificate, fingerprint: string) {
+  return encodeCertificate(payload, signBytes(certificateBytes(payload), fingerprint));
 }
 
 export async function verifyCertificate(
@@ -117,7 +130,7 @@ export async function verifyCertificate(
   const signature = await readSignature({ armoredSignature: envelope.signature });
   const eligible = trust.keys.filter(record => !record.revoked && record.issuer === payload.issuer &&
     record.levels.includes(payload.level) && issued >= timestamp(record.validFrom) && issued < timestamp(record.validUntil) &&
-    (payload.audience !== 'agent-only' || record.agentOnlyRepositoryIds?.includes(repository.id)));
+    (payload.audience !== 'agent-only' || (record.agentOnlyRepositoryIds?.includes(repository.id) ?? record.agentOnly === true)));
   const keys = await Promise.all(eligible.map(async record => {
     const key = await readKey({ armoredKey: record.publicKey });
     requireValue(!key.isPrivate() && key.getFingerprint().toUpperCase() === record.fingerprint, 'Trusted key material mismatch');
@@ -127,5 +140,11 @@ export async function verifyCertificate(
   const verification = await verify({ message: await createMessage({ binary: bytes }), signature, verificationKeys: keys, format: 'binary' });
   requireValue(verification.signatures.length === 1, 'Expected a single signature');
   await verification.signatures[0].verified;
+  if (payload.audience === 'agent-only') {
+    const grant = await verifyGrant(payload.delegation!, trust, payload.issuedAt);
+    requireValue(grant.scrollId === payload.id && grant.ownerId === payload.ownerId && grant.repositoryId === payload.repositoryId &&
+      grant.contributorId === payload.contributorId && grant.authorship === payload.authorship,
+    'Agent Only certificate is outside its delegation');
+  }
   return { payload, trust: options.offline ? 'offline-as-of-snapshot' as const : 'current-snapshot' as const };
 }

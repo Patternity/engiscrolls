@@ -1,0 +1,69 @@
+name: Publish certified EngiScrolls
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 5 * * *'
+permissions: {}
+concurrency:
+  group: engiscrolls-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Patternity/engiscrolls' && github.ref == 'refs/heads/main' && vars.ENGISCROLLS_ARCHITECTURE == 'v3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - name: Get the audited compatibility snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROZEN_ZIP_SHA256: ${{ vars.ENGISCROLLS_LEGACY_ZIP_SHA256 }}
+        run: |
+          gh release download engiscrolls-legacy-freeze -p legacy.zip -D "$RUNNER_TEMP"
+          actual=$(sha256sum "$RUNNER_TEMP/legacy.zip" | cut -d ' ' -f 1)
+          test "$actual" = "$FROZEN_ZIP_SHA256"
+          python3 scripts/v3/unpack-legacy.py "$RUNNER_TEMP/legacy.zip" "$RUNNER_TEMP/legacy"
+      - uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: ${{ runner.temp }}/index-state
+          key: certified-index-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: certified-index-v1-
+      - name: Build from certified repository sources
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENGISCROLLS_V3_FIRST_CUTOVER: ${{ vars.ENGISCROLLS_V3_FIRST_CUTOVER }}
+          ROOT_JSON: ${{ vars.ENGISCROLLS_V3_PUBLIC_ROOT }}
+          ENGISCROLLS_LEGACY_CATALOG_SHA256: ${{ vars.ENGISCROLLS_LEGACY_CATALOG_SHA256 }}
+        run: |
+          printf '%s\n' "$ROOT_JSON" > "$RUNNER_TEMP/root.json"
+          bash scripts/v3/build-release.sh "$RUNNER_TEMP/legacy" "$RUNNER_TEMP/root.json" "$RUNNER_TEMP/index-state"
+      - uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684
+        if: always()
+        with:
+          path: ${{ runner.temp }}/index-state
+          key: certified-index-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

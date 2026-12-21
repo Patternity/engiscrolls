@@ -5,6 +5,7 @@ import { AuthorProfile, CommunityProjects, RepositoryStars, ScrollAuthor, Scroll
 import type { CommunitySnapshot } from './community-model';
 import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet, type Filters } from './catalog';
 import type { SourceInput } from './submit';
+import { mergeCertifiedCatalog, certifiedSource, fetchCertifiedCatalog, type CertifiedCard } from './certified-catalog';
 import { agentPrompt } from './resolution';
 import { approvalLabel, catalogForMode } from './agent-catalog';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll, type ScrollRevision } from './model';
@@ -166,9 +167,9 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
       <div className="catalog-card-heading">
         <div>
           <p className="eyebrow">{scroll.metadata.type} · v{scroll.metadata.version}</p>
-          <h2><a href={scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
+          <h2><a href={(scroll.package || scroll.certified) ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
         </div>
-        {scroll.package && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
+        {(scroll.package || scroll.certified) && <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)}/>}
       </div>
       <p>{scroll.metadata.summary}</p><p className="muted catalog-author"><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p>
       <div className="tags">
@@ -177,7 +178,7 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
         {scroll.metadata.platforms?.map(platform => <span className="platform" key={platform}>{platform}</span>)}
         {scroll.metadata.difficulty && <span className="difficulty">{scroll.metadata.difficulty}</span>}
       </div>
-      <p className="muted catalog-status">GPG Signature Verified · Registry Validation Passed{scroll.approval && ' · ' + approvalLabel(scroll.approvalType)}</p>
+      <p className="muted catalog-status">{scroll.certified ? 'Certificate verified · ' + scroll.certified.level : 'GPG Signature Verified · Registry Validation Passed'}{scroll.approval && ' · ' + approvalLabel(scroll.approvalType)}</p>
     </article>)}</div>
     {visible.length > resultLimit && <button className="button catalog-more" onClick={() => setResultLimit(limit => limit + 60)}>Show more results</button>}
       </section>
@@ -190,6 +191,49 @@ function Document({ children, revisionRoot }: { children: string; revisionRoot?:
     img: ({ alt }) => <span>{alt}</span>,
     a: ({ href, children: text }) => href ? <a href={href} rel="noreferrer">{text}</a> : <span>{text}</span>,
   }}>{children}</Markdown></div>;
+}
+
+function CertifiedDetail({ card, scroll }: { card: CertifiedCard; scroll: Scroll }) {
+  const [readme, setReadme] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const source = certifiedSource(card);
+  useEffect(() => {
+    if (!card.readmeSha256) return;
+    const controller = new AbortController();
+    fetch(source + 'README.md', { signal: controller.signal, redirect: 'error' }).then(async response => {
+      if (!response.ok || !response.body) throw new Error('Source unavailable');
+      const reader = response.body.getReader();
+      const bytes = new Uint8Array(131072);
+      let offset = 0;
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (offset + value.length > bytes.length) throw new Error('README exceeds size limit');
+          bytes.set(value, offset);
+          offset += value.length;
+        }
+      } finally { await reader.cancel(); }
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.subarray(0, offset)));
+      if ([...digest].map(byte => byte.toString(16).padStart(2, '0')).join('') !== card.readmeSha256)
+        throw new Error('Source README changed');
+      if (!controller.signal.aborted) setReadme(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, offset)));
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [card.readmeSha256, source]);
+  return <section className="panel">
+    <div className="actions">
+      <Copy label="Copy for Agent" value={agentPrompt(scroll, document.baseURI)} primary/>
+      <a className="button" href={card.certificate}>Certificate</a>
+      <a className="button" href={card.repository + '/tree/' + card.revision}>View Source</a>
+      <a className="button" href={card.certificate.replace('https://raw.githubusercontent.com/', 'https://github.com/').replace(
+        /^(https:\/\/github\.com\/[^/]+\/[^/]+)\//, '$1/tree/').replace(/\/current\.json$/, '')}>Certificate history</a>
+    </div>
+    <p>Certification: {card.level}. <a href={card.decision}>Decision evidence</a></p>
+    {readme !== undefined ? <Document revisionRoot={source}>{readme}</Document> : failed
+      ? <p role="status">The verified README could not be loaded.</p>
+      : card.readmeSha256 && <p role="status">Loading certified README…</p>}
+  </section>;
 }
 
 function Detail({ state, id, community, agent, restricted, switchMode }: {
@@ -211,7 +255,9 @@ function Detail({ state, id, community, agent, restricted, switchMode }: {
     {terminalRecord || <PageHeading label={m.type + ' · v' + m.version} back={<a href="#/catalog">← Back to catalog</a>}
       description={<><p className="lead">{m.summary}</p><p><ScrollAuthor scroll={scroll}/> <RepositoryStars scroll={scroll} snapshot={community}/></p></>}>{m.title}</PageHeading>}
     <Suspense fallback={<p role="status">Loading package…</p>}>
-      {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll} agent={agent}/> : <p role="alert">Package unavailable.</p>}
+      {scroll.certified && !scroll.package && <CertifiedDetail key={scroll.certified.revision} card={scroll.certified} scroll={scroll}/>}
+      {scroll.package ? <PackageDetail key={scroll.entry.id} scroll={scroll} agent={agent}/> :
+        !scroll.certified && <p role="alert">Package unavailable.</p>}
     </Suspense>
     {social}
   </>;
@@ -443,8 +489,16 @@ function App() {
     const controller = new AbortController();
     fetch(base + 'catalog.json', { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error('Catalog request failed');
-      const data: Catalog = await response.json();
+      let data: Catalog = await response.json();
       if (data.schemaVersion !== 1 || !Array.isArray(data.scrolls)) throw new Error('Invalid catalog');
+      if (import.meta.env.VITE_CERTIFIED_CATALOG === '1' || import.meta.env.VITE_CERTIFIED_CATALOG === 'required') {
+        try {
+          data = mergeCertifiedCatalog(data, await fetchCertifiedCatalog(base, controller.signal));
+        } catch {
+          if (controller.signal.aborted) return;
+          if (import.meta.env.VITE_CERTIFIED_CATALOG === 'required') throw new Error('Verified catalog unavailable');
+        }
+      }
       setState({ status: 'ready', data });
     }).catch(() => { if (!controller.signal.aborted) setState({ status: 'error' }); });
     return () => controller.abort();
@@ -474,6 +528,7 @@ function App() {
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :
           <AuthorProfile id={route.slice('/authors/'.length)} snapshot={community} scrolls={scrolls}/> :
+        route === '/submit' && import.meta.env.VITE_CERTIFIED_CATALOG === 'required' ? <PageHeading label="Certification" description={<a className="button primary" href={registry + '/issues/new?template=certification.md'}>Open certification request ↗</a>}>Submit an EngiScroll</PageHeading> :
         route === '/submit' ? <Submit/> : route === '/specification' ? <Specification/> :
         route === '/about' ? <About/> : <div className="notice"><h1>Page not found</h1><a href="#/">Return home</a></div>}
     </main>

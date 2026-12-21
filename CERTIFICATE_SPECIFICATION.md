@@ -9,3 +9,9 @@ The GitHub repository and owner IDs identify the source regardless of rename. A 
 The inventory preimage is the existing validator's deterministic ordered file list, serialized as compact JSON plus LF. The verifier regenerates it from approved Git blobs and verifies each Git object's integrity through existing readers. GitHub-generated ZIP bytes are irrelevant.
 
 Canonical discovery is the default branch tip resolved to a commit, then `.engiscroll/certificates/<slug>/current.json`. Save the same envelope as `<revision>.json` in that directory for history. Only `current.json` is read by default. Keep certificates outside the certified source tree at the approved revision. The source commit precedes the certificate commit, including when the package root is `.`. A copied Issue comment or envelope retains its signature after deletion but no longer supplies an online discovery path.
+
+Repository-native package roots may remain `.` after the first
+certification. The native tree reader reserves the repository-root
+`.engiscroll` Git directory as distribution metadata and excludes it from
+source inventories. Its Git object must be a directory. The old registry
+validator retains its original package-root rules.

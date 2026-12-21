@@ -25,6 +25,7 @@ export const catalogSorts = [
 ] as const;
 
 export function repositoryStars(scroll: Scroll, snapshot?: CommunitySnapshot) {
+  if (scroll.certified && Number.isSafeInteger(scroll.certified.stars)) return scroll.certified.stars;
   const repository = snapshot?.repos[scroll.entry.source.repositoryId];
   const count = repository?.stars;
   return repository?.id === scroll.entry.source.repositoryId && Number.isSafeInteger(count) && count! >= 0 ? count! : undefined;

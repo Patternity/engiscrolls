@@ -42,7 +42,7 @@ test('binary OpenPGP certificate rejects payload changes, copied certificates, e
     { decision: 'https://github.com/Patternity/engiscrolls/issues/2' }]) {
     await assert.rejects(verifyCertificate(encodeCertificate({ ...certificate, ...change }, signed), repository, trust, { now }));
   }
-  for (const change of [{ audience: 'agent-only' as const }, { level: 'independently-verified' as const }]) {
+  for (const change of [{ level: 'independently-verified' as const }]) {
     const changed = { ...certificate, ...change };
     await assert.rejects(verifyCertificate(encodeCertificate(changed, await signature(changed)), repository, trust, { now }), /issuer/);
   }
@@ -145,4 +145,46 @@ test('manual Issue decision is bound to the exact source and actual reviewer ind
   assert.throws(() => checkManualDecision(unrelated, { ...comment, body: manualDecisionText(unrelated) }), /independence/);
   const self = { ...unrelated, ownerId: 249921293 };
   assert.doesNotThrow(() => checkManualDecision(self, { ...comment, body: manualDecisionText(self) }));
+});
+
+test('interrupted index refresh resumes and does not replace the previous complete index', async () => {
+  const { refreshCatalog } = await import('../scripts/v3/refresh');
+  const home = await mkdtemp(join(tmpdir(), 'engiscroll-v3-index-'));
+  const trust: TrustSnapshot = { version: 1, sequence: 1, generatedAt: certificate.issuedAt,
+    expiresAt: '2025-01-03T00:00:00.000Z', keys: [], certificateRevocations: [], revisionRevocations: [] };
+  const common = { candidates: [101, 102, 103].map(id => ({
+    id, full_name: 'fixture/repo' + id, created_at: certificate.issuedAt, stargazers_count: 0,
+  })), complete: true, issues: [], trust, run: 'stable', directory: home };
+  const inspected: number[] = [];
+  try {
+    await assert.rejects(refreshCatalog({ ...common, inspect: async candidate => {
+      inspected.push(candidate.id);
+      return { tip: '', ownerId: 123, cards: [], diagnostics: [], status: candidate.id === 102 ? 'unavailable' : 'verified' };
+    } }), /temporarily unavailable/);
+    const retry = await refreshCatalog({ ...common, inspect: async candidate => {
+      inspected.push(candidate.id);
+      return { tip: '', ownerId: 123, cards: [], diagnostics: [], status: 'verified' };
+    } });
+    assert.equal(retry.index.searchComplete, true);
+    assert.deepEqual(inspected, [101, 102, 102, 103]);
+    await assert.rejects(refreshCatalog({ ...common, complete: false, issues: ['missing range'] }), /retain/);
+  } finally { await rm(home, { recursive: true, force: true }); }
+});
+
+test('read-only GitHub Search revalidates an ETag without a token', async () => {
+  const { githubRepositorySearch } = await import('../scripts/v3/discovery');
+  const previous = globalThis.fetch;
+  const observed: Headers[] = [];
+  globalThis.fetch = async (_, options) => {
+    observed.push(new Headers(options?.headers));
+    return observed.length === 1
+      ? Response.json({ total_count: 0, incomplete_results: false, items: [] }, { headers: { etag: '"fixture"' } })
+      : new Response(null, { status: 304 });
+  };
+  try {
+    const search = githubRepositorySearch(undefined, new Map());
+    assert.deepEqual(await search(0, 100, 1), await search(0, 100, 1));
+    assert.equal(observed[0].has('authorization'), false);
+    assert.equal(observed[1].get('if-none-match'), '"fixture"');
+  } finally { globalThis.fetch = previous; }
 });

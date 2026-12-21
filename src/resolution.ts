@@ -28,6 +28,13 @@ export function promptBootstrap(id: string) {
 }
 
 export function agentPrompt(scroll: Scroll, pageBase: string) {
+  const certified = scroll.certified;
+  if (certified) {
+    const bootstrap = scroll.entry.id === onboardingId
+      ? 'This target is EngiScroll Onboarding. Bootstrap it directly without resolving Onboarding again.'
+      : `Resolve certified Onboarding at ${new URL('certified-onboarding.json', pageBase).href} using your provisioned trust root before applying this task. If the certified Onboarding record is unavailable, inspect the existing approved Onboarding at ${onboardingDiscovery}.`;
+    return `${bootstrap}\n\nUse EngiScroll ${certified.id} for my task. Fetch the pinned certificate ${certified.certificate}. Repository ID: ${certified.repositoryId}. Owner ID: ${certified.ownerId}. Git revision: ${certified.revision}. Inventory SHA-256: ${certified.inventorySha256}. Authenticate fresh EngiScrolls trust using your provisioned root and verify the certificate, identity, revision and complete inventory using a trusted EngiScrolls v3 checkout. Run: npx tsx scripts/v3/cli.ts consume ${certified.repositoryId} ${certified.ownerId} CERTIFICATE_JSON PINNED_ROOT_JSON online CACHE_DIRECTORY. Reuse its verified local cache. Read requirements.json and SKILL.md, and establish my authorized scope before acting.`;
+  }
   const pkg = scroll.package;
   if (!pkg) return '';
   const source = scroll.entry.source;

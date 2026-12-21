@@ -8,7 +8,7 @@ import { communityTopic, githubDiscovery, githubLogin, githubRepository, project
 const base = import.meta.env.BASE_URL;
 const unavailable: ProjectIndex = { status: 'unavailable', projects: [] };
 const authorPath = (id: number) => '#/authors/' + id;
-const href = (scroll: Scroll) => scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id;
+const href = (scroll: Scroll) => (scroll.package || scroll.certified) ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id;
 
 export function ScrollAuthor({ scroll }: { scroll: Scroll }) {
   const { entry, metadata } = scroll;

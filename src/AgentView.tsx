@@ -73,7 +73,7 @@ export function AgentCatalog({ items, filters, setFilters, agentOnly, setAgentOn
           <p>{agentOnly && !items.length ? 'Approved Agent Only entries will appear here when published.' : 'Change your search or filters to see more entries.'}</p>
         </div>}
         <ol className="terminal-entries">{visible.slice(0, limit).map(scroll => <li key={scroll.entry.id}>
-          <div><h2><a href={scroll.package ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
+          <div><h2><a href={(scroll.package || scroll.certified) ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
             <p>{scroll.metadata.summary}</p>
             <div className="terminal-meta"><span>{scroll.metadata.audience ?? 'general'}</span><span>{scroll.metadata.authorship ?? 'authorship undeclared'}</span><span>v{scroll.metadata.version}</span></div></div>
           <div className="terminal-repo"><ScrollAuthor scroll={scroll}/><RepositoryStars scroll={scroll} snapshot={community}/></div>

@@ -25,7 +25,7 @@ export async function loadCertifiedFiles(repo: Repository, payload: Certificate)
   const repository = `/repos/${repo.full_name}`;
   const commit = await api<Commit>(`${repository}/git/commits/${payload.revision}`);
   check(commit.sha === payload.revision, 'Certified Git revision mismatch');
-  return readPackage(repository, commit.tree.sha, payload.packageRoot);
+  return readPackage(repository, commit.tree.sha, payload.packageRoot, true);
 }
 
 export async function readCertifiedPackage(repositoryId: number, certificate: string, trust: TrustSnapshot, previousSequence?: number) {
