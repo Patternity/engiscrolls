@@ -413,3 +413,24 @@ test('public Agent Only index and community policy are discoverable', async ({ r
   expect(policy.ok()).toBe(true);
   expect(await policy.text()).toContain('Automated validation confirms compliance');
 });
+
+test('relative links in the published specification documents resolve', async ({ request, baseURL }) => {
+  const documents = ['specification/1.0.0.md', 'specification/2.0.0/README.md', 'specification/2.0.0/community.md',
+    'specification/2.0.0/onboarding.md', 'specification/2.1.0/README.md', 'specification/2.1.0/community-trust.md'];
+  const broken: string[] = [];
+  for (const document of documents) {
+    const url = new URL(document, baseURL);
+    const response = await request.get(url.href);
+    expect(response.ok(), document).toBe(true);
+    for (const [, target] of (await response.text()).matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (/^(?:[a-z]+:|#)/i.test(target)) continue;
+      const linked = new URL(target.split('#')[0], url);
+      const resolved = await request.get(linked.href);
+      // The preview server answers unknown paths with the SPA page, so an HTML
+      // response for a non-HTML file is a missing file as well.
+      const fallback = (resolved.headers()['content-type'] ?? '').includes('text/html') && !/(?:\.html|\/)$/.test(linked.pathname);
+      if (!resolved.ok() || fallback) broken.push(`${document} → ${target}`);
+    }
+  }
+  expect(broken).toEqual([]);
+});

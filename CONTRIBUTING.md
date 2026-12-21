@@ -5,6 +5,7 @@
 3. Fork the registry. In your local clone, create a branch from current `main`. Use the website's submission assistant or the [registry schema](schemas/registry-entry.schema.json) to prepare `manifest/OWNER_ID/SLUG.json`. GitHub's API supplies both stable numeric IDs. Match the metadata slug and pin the full source SHA. Independent paths allow multiple scrolls in the same source repository.
 4. Stage only your registry entry. Sign every commit in the pull request with your personal OpenPGP key using `git -c gpg.format=openpgp commit -S`. Push to your fork and open a PR against Patternity's `main`. The GitHub web editor uses GitHub's signing identity.
 5. Explain the scope, license and supporting evidence. Address reviewer feedback with signed commits. A new head requires fresh maintainer approval. Update existing entries in place using a new signed source commit and increment the scroll version for a new release.
+   The branch must contain the current `main` before merge. Rebase it locally and sign the rewritten commits. GitHub's **Update branch** button adds a merge commit signed by GitHub rather than by you, and registry validation rejects it.
 6. For an organization or representative, request a separate delegation review before contributing. Maintainers establish authority with an authenticated repository administrator and record scoped numeric IDs in the protected policy.
 
 ## First Patternity scroll

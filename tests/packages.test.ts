@@ -222,3 +222,42 @@ test('PR 13 requires the exact unedited post-merge recovery attestation', () => 
     { ...comment, updated_at: '2026-12-14T19:21:00Z' },
   ]) assert.throws(() => approve(contribution, [invalid]), /approval/);
 });
+
+test('the public schema index lists every published schema version', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const index: Record<string, (string | number)[]> = JSON.parse(await readFile('schemas/index.json', 'utf8'));
+  const families = (await readdir('schemas', { withFileTypes: true })).filter(item => item.isDirectory()).map(item => item.name).sort();
+  assert.deepEqual(Object.keys(index).sort(), families);
+  for (const family of families) {
+    assert.deepEqual(index[family].map(String).sort(), (await readdir(join('schemas', family))).sort(), family);
+  }
+});
+
+test('the submission assistant ignores hidden legacy paths for packages and rejects unsafe roots offline', async () => {
+  const { makeEntry } = await import('../src/submit');
+  const input = { repository: 'https://github.com/example/demo', revision, packageRoot: '.', slug: 'demo',
+    metadataPath: 'edited.txt', contentPath: 'edited.txt' };
+  const realFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return Response.json({ id: 456, full_name: 'example/demo', private: false, owner: { id: 123, login: 'example' } });
+  };
+  try {
+    const result = await makeEntry(input);
+    assert.equal(result.schemaVersion, 2);
+    assert.equal(result.id, '123/demo');
+    await assert.rejects(makeEntry({ ...input, packageRoot: '' }), /JSON metadata path/);
+    await assert.rejects(makeEntry({ ...input, packageRoot: '../outside' }), /package root/);
+    assert.equal(requests, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('every moderation path has one distinct public label', async () => {
+  const { approvalLabel } = await import('../src/agent-catalog');
+  const labels = (['independent', 'maintainer-self', 'agent-policy'] as const).map(kind => approvalLabel(kind));
+  assert.deepEqual(labels, ['Independent maintainer approval', 'Maintainer self-approval', 'Automated Validation']);
+  assert.equal(approvalLabel(undefined), 'Unclassified moderation');
+});

@@ -6,7 +6,7 @@ import type { CommunitySnapshot } from './community-model';
 import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { agentPrompt } from './resolution';
-import { catalogForMode } from './agent-catalog';
+import { approvalLabel, catalogForMode } from './agent-catalog';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll, type ScrollRevision } from './model';
 import spec from '../specification/README.md?raw';
 import packageSpec from '../specification/v2/README.md?raw';
@@ -58,13 +58,13 @@ function Home() {
       <div className="blueprint" aria-hidden="true">
         <span className="microbot-rail" data-microbot-site="blueprint-rail"/>
         <div className="diagram"><span className="corner top-left"/><span className="corner top-right"/><span className="corner bottom-left"/><span className="corner bottom-right"/><img src={base + 'mark.svg'} alt=""/><span className="diagram-axis axis-x"/><span className="diagram-axis axis-y"/></div>
-        <div className="diagram-caption"><span>EngiScroll</span><span>Spec 2.0.0</span></div>
+        <div className="diagram-caption"><span>EngiScroll</span><span>Spec 2.1.0</span></div>
       </div>
     </section>
     {import.meta.env.DEV && microbots.preview && <MicroBotPreview instance={microbots.instance}/>}
     <section className="home-guide" aria-label="Using EngiScrolls">
       <article><span className="eyebrow">The artifact</span><h2>One task, a complete brief</h2><p>A scroll captures the objective, scope, method and acceptance criteria for a specific engineering task.</p></article>
-      <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy or download its Markdown, then provide it to your agent with your own inputs and permissions.</p></article>
+      <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy it for your agent or download the package, then work with your own inputs and permissions.</p></article>
       <article><span className="eyebrow">The publication process</span><h2>Every revision is deliberate</h2><p>Authors own the source. Patternity maintainers review the exact signed revision before it appears in the registry.</p><a href={contribution}>Read the contribution guide →</a></article>
     </section>
   </>;
@@ -177,7 +177,7 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
         {scroll.metadata.platforms?.map(platform => <span className="platform" key={platform}>{platform}</span>)}
         {scroll.metadata.difficulty && <span className="difficulty">{scroll.metadata.difficulty}</span>}
       </div>
-      <p className="muted catalog-status">GPG Signature Verified · Registry Validation Passed{scroll.approval && (scroll.approvalType === 'maintainer-self' ? ' · Maintainer self-approval' : ' · Maintainer Approved')}</p>
+      <p className="muted catalog-status">GPG Signature Verified · Registry Validation Passed{scroll.approval && ' · ' + approvalLabel(scroll.approvalType)}</p>
     </article>)}</div>
     {visible.length > resultLimit && <button className="button catalog-more" onClick={() => setResultLimit(limit => limit + 60)}>Show more results</button>}
       </section>
@@ -239,7 +239,7 @@ function Detail({ state, id, community, agent, restricted, switchMode }: {
         <dt>License</dt><dd>{m.license}</dd>{m.maturity && <><dt>Author-declared maturity</dt><dd>{m.maturity}</dd></>}
         <dt>GPG Signature Verified</dt><dd>OpenPGP signing key <code>{scroll.signer}</code> is authorized for the approved source.</dd>
         <dt>Registry Validation Passed</dt><dd>Repository identity, pinned paths and required structure were checked.</dd>
-        {scroll.approval && <><dt>Maintainer Approved</dt><dd><a href={scroll.approval}>View the reviewed registry pull request</a></dd></>}
+        {scroll.approval && <><dt>Moderation</dt><dd><a href={scroll.approval}>{approvalLabel(scroll.approvalType)}</a></dd></>}
         {info.filter(([, values]) => values?.length).map(([label, values]) => <div key={label} className="definition"><dt>{label}</dt><dd>{values?.join(' · ')}</dd></div>)}
       </dl>
       <a href={root + source.metadataPath}>Metadata at approved revision</a>
@@ -341,7 +341,7 @@ function About() {
   return <>
     <PageHeading label="Patternity">About EngiScrolls</PageHeading>
     <div className="panel document"><p>EngiScrolls makes reusable engineering knowledge discoverable and inspectable by people and AI coding agents.</p>
-      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Maintainers review registry entries that point to exact revisions of that work. Every published update follows the same review process.</p>
+      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Every published update is a separate registry pull request pinned to an exact signed revision of that work. Each EngiScroll page states how its revision was moderated: independent maintainer approval, maintainer self-approval, or automated validation for granted Agent Only publishers.</p>
       <h2>Open source</h2><p>The registry software, specification and templates are available under the MIT license. Each scroll declares its own license.</p>
       <h2>Patternity</h2><p>EngiScrolls is a project of <a href="https://github.com/Patternity">Patternity</a>. See the public <a href="https://github.com/Patternity/meta">Patternity meta repository</a> and the <a href={registry}>EngiScrolls source</a>.</p>
       <h2>Get involved</h2><p><a href="#/submit">Submit a scroll</a>, open a <a href={registry + '/issues'}>public issue</a>, or <a href={registry + '/security/advisories/new'}>report a vulnerability privately</a>.</p>

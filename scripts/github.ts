@@ -20,7 +20,13 @@ export async function bounded(url: URL, max: number, headers: HeadersInit = {}):
     await delay(250 * 2 ** attempt);
   }
   check(response, `No response from ${url.hostname}${url.pathname}`);
-  check(response.ok && response.body, `GitHub returned HTTP ${response.status} for ${url.pathname}`);
+  check(response.ok, `GitHub returned HTTP ${response.status} for ${url.pathname}`);
+  return new TextDecoder('utf-8', { fatal: true }).decode(await readBody(response, max, 'GitHub response exceeds the byte limit'));
+}
+
+/** Reads a response body and stops as soon as it exceeds `max` bytes. */
+export async function readBody(response: Response, max: number, message: string) {
+  check(response.body, 'Empty response body');
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -29,10 +35,10 @@ export async function bounded(url: URL, max: number, headers: HeadersInit = {}):
       const { done, value } = await reader.read();
       if (done) break;
       size += value.length;
-      check(size <= max, 'GitHub response exceeds the byte limit');
+      check(size <= max, message);
       chunks.push(value);
     }
-    return new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+    return Buffer.concat(chunks);
   } finally {
     await reader.cancel();
   }
@@ -55,14 +61,61 @@ export interface Verification { verified: boolean; reason: string; signature: st
 export interface Commit { sha: string; tree: { sha: string }; verification: Verification }
 export interface TreeItem { path: string; mode: string; type: string; sha: string; size?: number }
 
+const verifiedTrees = new Map<string, Promise<TreeItem[]>>();
+const verifiedBlobs = new Map<string, Promise<Buffer>>();
+
+function memo<T>(cache: Map<string, Promise<T>>, key: string, load: () => Promise<T>) {
+  let pending = cache.get(key);
+  if (!pending) {
+    pending = load();
+    cache.set(key, pending);
+    pending.catch(() => cache.delete(key));
+  }
+  return pending;
+}
+
+// Git objects are content-addressed and both readers recompute the object ID
+// from the returned data, so a verified object can be reused within one run.
+export function readTree(repository: string, sha: string): Promise<TreeItem[]> {
+  check(shaPattern.test(sha), 'Invalid Git tree ID');
+  return memo(verifiedTrees, repository + ' ' + sha, async () => {
+    const result = await api<{ sha: string; tree: TreeItem[]; truncated: boolean }>(`${repository}/git/trees/${sha}`);
+    check(result.sha === sha && !result.truncated && Array.isArray(result.tree), 'Missing or truncated Git tree');
+    const ordered = [...result.tree].sort((a, b) => Buffer.compare(
+      Buffer.from(a.path + (a.type === 'tree' ? '/' : '')), Buffer.from(b.path + (b.type === 'tree' ? '/' : ''))));
+    const parts: Buffer[] = [];
+    const names = new Set<string>();
+    for (const item of ordered) {
+      check(item.path && !item.path.includes('/') && !item.path.includes('\0') && !names.has(item.path) &&
+        /^(?:040000|100644|100755|120000|160000)$/.test(item.mode) && shaPattern.test(item.sha), 'Invalid Git tree object');
+      names.add(item.path);
+      parts.push(Buffer.from(item.mode.replace(/^0/, '') + ' ' + item.path + '\0'), Buffer.from(item.sha, 'hex'));
+    }
+    const bytes = Buffer.concat(parts);
+    check(createHash('sha1').update(`tree ${bytes.length}\0`).update(bytes).digest('hex') === sha, 'Signed Git tree integrity mismatch');
+    return result.tree;
+  });
+}
+
+export async function readBlob(repository: string, sha: string, size: number): Promise<Buffer> {
+  check(shaPattern.test(sha) && Number.isSafeInteger(size) && size >= 0, 'Invalid Git blob reference');
+  const bytes = await memo(verifiedBlobs, repository + ' ' + sha, async () => {
+    const blob = await api<{ sha: string; encoding: string; content: string; size: number }>(
+      `${repository}/git/blobs/${sha}`, size * 2 + 4096);
+    const content = Buffer.from(blob.content, 'base64');
+    check(blob.encoding === 'base64' && blob.sha === sha && blob.size === content.length && blobId(content) === sha,
+      'Source blob integrity mismatch');
+    return content;
+  });
+  check(bytes.length === size, 'Source blob integrity mismatch');
+  return bytes;
+}
+
 export async function readSource(repository: string, root: string, path: string, limit: number) {
   let tree = root;
   const segments = path.split('/');
   for (const [index, segment] of segments.entries()) {
-    check(shaPattern.test(tree), 'Invalid tree identifier');
-    const result = await api<{ sha: string; truncated: boolean; tree: TreeItem[] }>(`${repository}/git/trees/${tree}`);
-    check(result.sha === tree && !result.truncated, 'Incomplete Git tree');
-    const item = result.tree.find(node => node.path === segment);
+    const item = (await readTree(repository, tree)).find(node => node.path === segment);
     check(item && shaPattern.test(item.sha), 'Source path missing from approved revision');
     if (index < segments.length - 1) {
       check(item.type === 'tree' && item.mode === '040000', 'Source path is not a directory');
@@ -71,11 +124,7 @@ export async function readSource(repository: string, root: string, path: string,
     }
     check(item.type === 'blob' && item.mode === '100644' && item.size !== undefined && item.size <= limit,
       'Source file must be regular, non-executable and within the byte limit');
-    const blob = await api<{ sha: string; encoding: string; content: string; size: number }>(
-      `${repository}/git/blobs/${item.sha}`, limit * 2 + 4096);
-    check(blob.encoding === 'base64' && blob.sha === item.sha, 'Invalid source blob response');
-    const bytes = Buffer.from(blob.content, 'base64');
-    check(bytes.length === blob.size && bytes.length === item.size && blobId(bytes) === item.sha, 'Source blob integrity mismatch');
+    const bytes = await readBlob(repository, item.sha, item.size);
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   }
   throw new Error('Empty source path');

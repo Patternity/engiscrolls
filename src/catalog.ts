@@ -30,13 +30,22 @@ export function repositoryStars(scroll: Scroll, snapshot?: CommunitySnapshot) {
   return repository?.id === scroll.entry.source.repositoryId && Number.isSafeInteger(count) && count! >= 0 ? count! : undefined;
 }
 
+// Search only metadata values. Serializing whole objects would also match
+// property names such as "title" or "license" in every entry.
+function textValues(value: unknown, output: string[] = []): string[] {
+  if (typeof value === 'string') output.push(value);
+  else if (Array.isArray(value)) for (const item of value) textValues(item, output);
+  else if (value && typeof value === 'object') for (const item of Object.values(value)) textValues(item, output);
+  return output;
+}
+
 export function matchScrolls(scrolls: Scroll[], filters: Filters) {
   const tokens = filters.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return scrolls.filter(scroll => {
     if (tokens.length) {
       let text = searchText.get(scroll);
       if (text === undefined) {
-        text = JSON.stringify([scroll.metadata, scroll.entry.owner.login, scroll.entry.id]).toLowerCase();
+        text = textValues([scroll.metadata, scroll.entry.owner.login, scroll.entry.id]).join('\n').toLowerCase();
         searchText.set(scroll, text);
       }
       if (!tokens.every(token => text.includes(token))) return false;

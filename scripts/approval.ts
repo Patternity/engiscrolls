@@ -72,6 +72,26 @@ export function classifyApproval(actor: number, merger: number, head: string, me
 
 interface Run { id: number; workflow_id: number; head_sha: string; event: string; conclusion: string; created_at: string;
   pull_requests: { number: number }[] }
+interface Job { name: string; conclusion: string; completed_at: string | null }
+
+// History replay checks one run per merged PR. The canonical workflow ID does
+// not change during a build, so read it once.
+let canonicalWorkflow: Promise<number> | undefined;
+
+function validationWorkflow() {
+  canonicalWorkflow ??= api<{ id: number }>(`${repo}/actions/workflows/validate.yml`).then(workflow => {
+    check(Number.isSafeInteger(workflow.id) && workflow.id > 0, 'Invalid canonical validation workflow');
+    return workflow.id;
+  });
+  canonicalWorkflow.catch(() => { canonicalWorkflow = undefined; });
+  return canonicalWorkflow;
+}
+
+async function jobsFor(run: number) {
+  const result = await api<{ jobs: Job[] }>(`${repo}/actions/runs/${run}/jobs?per_page=100`);
+  check(Array.isArray(result.jobs) && result.jobs.length < 100, 'Incomplete validation job list');
+  return result.jobs;
+}
 
 export async function verifyTrustedRun(number: number, head: string, mergedAt: string) {
   const statuses = await api<{ context: string; state: string; target_url: string; creator: { login: string } }[]>(
@@ -81,30 +101,27 @@ export async function verifyTrustedRun(number: number, head: string, mergedAt: s
   const match = /^https:\/\/github\.com\/Patternity\/engiscrolls\/actions\/runs\/([1-9][0-9]*)$/.exec(result.target_url);
   check(match, 'Untrusted validation run URL');
   const [workflow, run] = await Promise.all([
-    api<{ id: number }>(`${repo}/actions/workflows/validate.yml`),
+    validationWorkflow(),
     api<Run>(`${repo}/actions/runs/${match[1]}`),
   ]);
   // GitHub removes some run-to-PR associations after merge. The Phase 1
   // workflow predates PR-numbered jobs, so preserve its observed binding.
   const legacyBootstrapRun = number === 2 && head === '252e055af5ee648d3c75d38f8ab75614f0e1a063' &&
     run.id === 49313904293;
-  check(run.workflow_id === workflow.id && run.event === 'pull_request_target' && run.head_sha === head &&
+  check(run.id === Number(match[1]) && run.workflow_id === workflow && run.event === 'pull_request_target' && run.head_sha === head &&
     run.conclusion === 'success' && run.created_at <= mergedAt &&
-    (legacyBootstrapRun || run.pull_requests.some(pull => pull.number === number) || await verifyRunPr(match[1], number)),
+    (legacyBootstrapRun || run.pull_requests.some(pull => pull.number === number) || await verifyRunPr(run.id, number)),
   'GitHub run does not match the canonical validator, PR and head');
   return run.id;
 }
 
-async function verifyRunPr(id: string, number: number) {
-  const jobs = await api<{ jobs: { name: string; conclusion: string }[] }>(`${repo}/actions/runs/${id}/jobs`);
+async function verifyRunPr(id: number, number: number) {
   // Cross-repository event runs can omit pull_requests. The trusted job binds
   // its numeric PR in its job name and validates the fetched event head.
-  return jobs.jobs.some(job => job.name === `Review PR ${number}` && job.conclusion === 'success');
+  return (await jobsFor(id)).some(job => job.name === `Review PR ${number}` && job.conclusion === 'success');
 }
 
 export async function verifyAgentPolicyJob(run: number, number: number, mergedAt: string) {
-  const { jobs } = await api<{ jobs: { name: string; conclusion: string; completed_at: string }[] }>(
-    `${repo}/actions/runs/${run}/jobs`);
-  return jobs.some(job => job.name === `Agent policy PR ${number}` &&
-    job.conclusion === 'success' && Boolean(job.completed_at) && job.completed_at <= mergedAt);
+  return (await jobsFor(run)).some(job => job.name === `Agent policy PR ${number}` &&
+    job.conclusion === 'success' && Boolean(job.completed_at) && job.completed_at! <= mergedAt);
 }

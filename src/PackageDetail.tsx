@@ -14,6 +14,7 @@ import { download, safeLink, scrollPath } from './catalog';
 import { localReference } from './package-model';
 import type { Scroll } from './model';
 import { agentPrompt } from './resolution';
+import { approvalLabel } from './agent-catalog';
 
 export const markdownCapabilities = {
   '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
@@ -116,7 +117,7 @@ export default function PackageDetail({ scroll, agent = false }: { scroll: Scrol
       <dt>Specification</dt><dd>{pkg.manifest.schemaVersion} · Package validation passed</dd>
       <dt>Provenance</dt><dd>OpenPGP key <code>{scroll.signer}</code></dd>
       <dt>Moderation</dt><dd>{scroll.approval ?
-        <a href={scroll.approval}>{scroll.approvalType === 'agent-policy' ? 'Automated Validation' : scroll.approvalType === 'maintainer-self' ? 'Maintainer self-approval' : 'Independent maintainer approval'}</a> : 'Local validation only'}</dd>
+        <a href={scroll.approval}>{approvalLabel(scroll.approvalType)}</a> : 'Local validation only'}</dd>
       <dt>Static security screening</dt><dd>Performed during validation. Inspect instructions before use.</dd>
       <dt>AI-assisted review</dt><dd>Not performed</dd>
       <dt>License</dt><dd><a href={root + 'LICENSE'}>{pkg.manifest.license}</a></dd>

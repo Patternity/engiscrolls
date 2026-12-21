@@ -62,6 +62,9 @@ export async function verifyCommit(repository: string, revision: string, account
     if (!pending) {
       pending = keysForAccount(accountId);
       accountKeys.set(accountId, pending);
+      // Do not cache a failed lookup: a transient API error must not decide
+      // later signer checks in the same run.
+      pending.catch(() => accountKeys.delete(accountId));
     }
     keys = await pending;
   }

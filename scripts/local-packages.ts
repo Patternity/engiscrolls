@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, open, readdir, rename, rm, writeFile } from 'nod
 import { dirname, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { check, shaPattern } from './github';
+import { check, readBody, shaPattern } from './github';
 import { limits, sha256 } from './validate-package';
 import { packagePath, type PackageFile } from '../src/package-model';
 import { scrollIdentifier, site } from '../src/community-model';
@@ -48,20 +48,8 @@ function readInventory(record: Resolution, text: string) {
 export async function readApproved(url: string, limit: number) {
   check(url.startsWith(site) && new URL(url).href === url && !/[?#]/.test(url), 'Untrusted package URL');
   const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: 'error' });
-  check(response.ok && response.body, `Approved metadata or package unavailable (HTTP ${response.status})`);
-  const reader = response.body.getReader();
-  const parts: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.length;
-      check(total <= limit, 'Approved response exceeds byte limit');
-      parts.push(value);
-    }
-    return Buffer.concat(parts);
-  } finally { await reader.cancel(); }
+  check(response.ok, `Approved metadata or package unavailable (HTTP ${response.status})`);
+  return readBody(response, limit, 'Approved response exceeds byte limit');
 }
 
 function missing(error: unknown) {

@@ -51,6 +51,18 @@ export function git(...args: string[]) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30_000 });
 }
 
+/** True when `ancestor` is reachable from `descendant`; unknown objects throw. */
+export function isAncestor(ancestor: string, descendant: string) {
+  check(shaPattern.test(ancestor) && shaPattern.test(descendant), 'Invalid ancestry revisions');
+  try {
+    git('merge-base', '--is-ancestor', ancestor, descendant);
+    return true;
+  } catch (error) {
+    if ((error as { status?: number }).status === 1) return false;
+    throw error;
+  }
+}
+
 export function readEntry(revision: string, path: string): Entry {
   check(shaPattern.test(revision) && manifestPath.test(path), 'Invalid manifest lookup');
   const [file] = git('ls-tree', revision, '--', path).split('\n');
