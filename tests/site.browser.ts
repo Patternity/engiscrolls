@@ -90,6 +90,17 @@ test('returning to the catalog restores the results pane position', async ({ pag
   await page.goBack();
   await expect(results.locator('.result')).toHaveCount(fixtures.length);
   expect(await results.evaluate(el => el.scrollTop)).toBe(320);
+  const category = sidebar.getByRole('group', { name: 'Category' });
+  await category.getByRole('button', { name: /Show .* more/ }).click();
+  await category.getByRole('button', { name: 'Show fewer' }).scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(async () => {
+    const bottom = (await results.boundingBox())!;
+    const footer = (await page.locator('footer').boundingBox())!;
+    return Math.abs(bottom.y + bottom.height - footer.y);
+  }).toBeLessThan(2);
+  expect(await results.evaluate(el => el.scrollTop)).toBe(320);
+
 });
 
 test('approved detail via isolated fixture, search, filters, sorting, exact copy/download and safe Markdown', async ({ page, context }) => {

@@ -291,12 +291,19 @@ body { overflow-x: clip }
   }
   .catalog-intro .page-heading { padding-top: 1.35rem }
   .catalog-layout .catalog-content {
+    position: sticky;
+    --catalog-height: max(14rem, var(--catalog-pane-height, 14rem));
+    top: max(0px, calc(100dvh - var(--catalog-height) - var(--catalog-footer-height, 0px)));
     align-self: start;
-    height: max(14rem, var(--catalog-pane-height, 14rem));
+    height: var(--catalog-height);
     overflow: auto;
     overscroll-behavior-y: contain;
     scrollbar-gutter: stable;
     padding: 3px 4px 1.5rem;
+  }
+  .catalog-layout:has(.facet-more[aria-expanded="true"]) .catalog-content {
+    --catalog-height: max(14rem, calc(100dvh - var(--catalog-footer-height, 0px)));
+    top: 0;
   }
 }
 
