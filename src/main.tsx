@@ -78,6 +78,12 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
 }) {
   const grid = useEngineeringGrid();
   const hero = useCatalogHero(restoredOffset);
+  const searchRow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (hero.hidden && searchRow.current?.contains(document.activeElement)) {
+      hero.results.current?.focus({ preventScroll: true });
+    }
+  }, [hero.hidden, hero.results]);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const [resultLimit, setResultLimit] = useState(60);
   const items = state.status === 'ready' ? state.data.scrolls : [];
@@ -96,15 +102,19 @@ function CatalogPage({ state, retry, community, filters, setFilters, restoredOff
     }));
   }
   return <>
-    <section className="catalog-intro engineering-grid" data-compact={hero.compact} ref={grid}>
-      <div className="catalog-presentation"><div className="catalog-title">
-        <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
-        <p>Find an approved revision for your engineering task.</p>
+    <section className="catalog-intro engineering-grid" data-compact={hero.compact} data-hidden={hero.hidden} ref={grid}>
+      <div className="catalog-presentation">
+        <div className="catalog-title">
+          <PageHeading label="Discovery" embedded>EngiScroll catalog</PageHeading>
+          <p>Find an approved revision for your engineering task.</p>
+        </div>
       </div>
-      </div><div className="catalog-search">
-        <h1 className="catalog-toolbar-title">EngiScroll catalog</h1>
-        <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
-        <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <div ref={searchRow} className="catalog-toolbar">
+        <div className="catalog-search">
+          <h1 className="catalog-toolbar-title">EngiScroll catalog</h1>
+          <label>Search catalog<input type="search" value={filters.query} onChange={event => update('query', event.target.value)} placeholder="Title, author, platform, or keyword"/></label>
+          <label>Sort<select value={filters.sort} onChange={event => update('sort', event.target.value)}>{catalogSorts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </div>
       </div>
     </section>
     <div className="catalog-layout">

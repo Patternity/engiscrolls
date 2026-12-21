@@ -421,7 +421,10 @@ body { overflow-x: clip }
 @media (min-width: 761px) {
   .catalog-intro { display: grid; grid-template-rows: 1fr auto; transition: grid-template-rows 220ms ease, padding-bottom 220ms ease }
   .catalog-presentation { min-height: 0; overflow: clip }
-  .catalog-intro[data-compact="true"] { grid-template-rows: 0fr auto; padding-bottom: .45rem }
+  .catalog-intro[data-compact="true"] { grid-template-rows: 0fr 1fr; padding-bottom: .45rem }
+  .catalog-toolbar { min-height: 0; overflow: clip }
+  .catalog-intro[data-hidden="true"] { grid-template-rows: 0fr 0fr; padding-bottom: 0 }
+  .catalog-intro[data-hidden="true"] .catalog-toolbar { visibility: hidden }
   .catalog-intro[data-compact="true"] .catalog-presentation { visibility: hidden }
   .catalog-intro[data-compact="true"] .catalog-search { align-items: center; margin-top: .45rem }
   .catalog-intro[data-compact="true"] .catalog-toolbar-title { display: block; font-size: clamp(1.05rem,2vw,1.55rem); margin: 0; white-space: nowrap }
