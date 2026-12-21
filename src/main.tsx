@@ -459,7 +459,7 @@ function App() {
         <AgentModeRobot onActivate={switchMode}/>
       </div>
       {navigationLinks}
-      {route !== '/submit' && <a className="button nav-submit" href="#/submit">Submit<span aria-hidden="true"> ↗</span></a>}
+      {route !== '/submit' && <a className="button nav-submit" href="#/submit" aria-label="Submit" title="Submit an EngiScroll"><span className="nav-submit-label">Submit</span><span aria-hidden="true">↗</span></a>}
     </div></header>}
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)

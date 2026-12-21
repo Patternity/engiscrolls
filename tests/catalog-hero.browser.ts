@@ -80,10 +80,19 @@ test('two separate gestures hide and restore the toolbar before changing the ful
   const results = page.locator('.catalog-content');
   const hero = page.locator('.catalog-intro');
   const search = page.getByRole('searchbox');
+  const nav = page.locator('.site-header .nav');
+  const submit = nav.getByRole('link', { name: 'Submit', exact: true });
+  const fullNavHeight = (await nav.boundingBox())!.height;
   await search.fill('accessibility');
   await results.hover();
   await page.mouse.wheel(0, 100);
   await expect(hero).toHaveAttribute('data-compact', 'true');
+  expect((await nav.boundingBox())!.height).toBeLessThan(fullNavHeight * .85);
+  const submitBox = (await submit.boundingBox())!;
+  expect(submitBox.width).toBe(submitBox.height);
+  await expect(submit).toHaveAttribute('href', '#/submit');
+  await expect(submit.locator('.nav-submit-label')).toHaveCSS('opacity', '0');
+
   await page.mouse.wheel(0, 100);
   await expect(hero).toHaveAttribute('data-hidden', 'false');
   const compactHeight = (await results.boundingBox())!.height;
