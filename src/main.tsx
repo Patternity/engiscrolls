@@ -78,14 +78,17 @@ function CatalogPage({ state, retry, community, filters, setFilters }: {
   const resultsPane = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const pane = resultsPane.current;
+    const layout = pane?.parentElement;
     const header = document.querySelector('.site-header');
     const intro = pane?.closest('main')?.querySelector('.catalog-intro');
     const footer = document.querySelector('footer');
-    if (!pane || !header || !intro || !footer) return;
+    if (!pane || !layout || !header || !intro || !footer) return;
     function fitResults() {
-      if (!pane || !footer) return;
-      const top = pane.getBoundingClientRect().top + window.scrollY;
-      pane.style.setProperty('--catalog-pane-height', `${window.innerHeight - top - footer.getBoundingClientRect().height}px`);
+      if (!pane || !layout || !footer) return;
+      const top = layout.getBoundingClientRect().top + window.scrollY + parseFloat(getComputedStyle(layout).paddingTop);
+      const footerHeight = footer.getBoundingClientRect().height;
+      pane.style.setProperty('--catalog-footer-height', `${footerHeight}px`);
+      pane.style.setProperty('--catalog-pane-height', `${window.innerHeight - top - footerHeight}px`);
     }
     const observer = new ResizeObserver(fitResults);
     for (const element of [header, intro, footer]) observer.observe(element);
