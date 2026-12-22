@@ -224,3 +224,32 @@ test('local package validation ignores a merged 3.1 certificate, as the decision
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('Submit selects an exact commit by URL and flags heads made by GitHub', async () => {
+  const { resolveSubmission } = await import('../src/v31/site');
+  const native = globalThis.fetch;
+  const signed = 'a'.repeat(40);
+  const merge = 'b'.repeat(40);
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
+    if (url.endsWith('/repos/alice/demo')) return reply({ id: 5, full_name: 'alice/demo', owner: { id: 9, login: 'alice' }, default_branch: 'main', private: false, topics: [] });
+    if (url.endsWith('/commits/main')) return reply({ sha: merge, committer: { login: 'web-flow' }, commit: { verification: { verified: true } } });
+    if (url.endsWith(`/commits/${signed}`)) return reply({ sha: signed, committer: { login: 'alice' }, commit: { verification: { verified: true } } });
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  try {
+    const head = await resolveSubmission('https://github.com/alice/demo');
+    assert.equal(head.revision, merge);
+    assert.match(head.unsignedHint ?? '', /created by GitHub/);
+    for (const url of [`https://github.com/alice/demo/commit/${signed}`, `https://github.com/alice/demo/tree/${signed}/`]) {
+      const exact = await resolveSubmission(url);
+      assert.equal(exact.revision, signed);
+      assert.equal(exact.unsignedHint, undefined);
+      assert.match(exact.command, new RegExp(`^/certify alice/demo ${signed} \\. 5 9$`));
+    }
+    await assert.rejects(resolveSubmission('https://github.com/alice/demo/commit/abc'), /commit/);
+  } finally {
+    globalThis.fetch = native;
+  }
+});
