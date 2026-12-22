@@ -472,6 +472,7 @@ body { overflow-x: clip }
   #root:has(.catalog-intro) .nav-submit-label { transition: none }
 }
 
-/* Heroes are presentation and react to drag and wheel gestures: their text is not selectable, form fields are. */
-.engineering-grid, .page-heading { -webkit-user-select: none; user-select: none }
-:is(.engineering-grid, .page-heading) :is(input, textarea) { -webkit-user-select: text; user-select: text }
+/* The site header and heroes are navigation and presentation, and heroes react to drag and wheel
+   gestures: their text is not selectable, form fields are. */
+.site-header, .terminal-header, .engineering-grid, .page-heading { -webkit-user-select: none; user-select: none }
+:is(.site-header, .terminal-header, .engineering-grid, .page-heading) :is(input, textarea) { -webkit-user-select: text; user-select: text }

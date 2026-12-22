@@ -183,3 +183,17 @@ test('no hero text is selectable; the catalog search field still is', async ({ p
   await search.selectText();
   expect(await search.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe('selectable query');
 });
+
+test('select all on any page never selects the site header or hero text', async ({ page }) => {
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  for (const route of ['./', './#/catalog', './#/specification']) {
+    await page.goto(route);
+    await page.locator('main').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+    await page.keyboard.press('ControlOrMeta+a');
+    const selected = await page.evaluate(() => getSelection()?.toString() ?? '');
+    for (const chrome of ['Community Projects', 'Engineering knowledge', 'EngiScroll catalog', 'EngiScroll Specification']) {
+      expect(selected.includes(chrome), `${route} selected ${JSON.stringify(chrome)}`).toBe(false);
+    }
+    await page.evaluate(() => getSelection()?.removeAllRanges());
+  }
+});
