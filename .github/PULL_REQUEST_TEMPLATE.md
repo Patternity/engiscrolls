@@ -1,8 +1,10 @@
-## Proposed change
+## Change
 
-- [ ] Registry submission or revision
-- [ ] Platform maintenance
+Describe the change, how it was verified, and any effect on trust boundaries:
+- the certification policy;
+- signing keys;
+- the trust snapshot;
+- the GitHub App permissions;
+- what the browser or the agent client accepts.
 
-For a registry change, give the exact source SHA, explain the declared scope, and link to any evidence. Confirm that you control the author repository or have a reviewed delegation and that all commits are personally OpenPGP-signed.
-
-For a platform change, describe verification and any trust boundary changes.
+EngiScrolls are not submitted here. Authors request certification through the Submit page of the site.

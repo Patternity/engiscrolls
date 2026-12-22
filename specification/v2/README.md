@@ -1,6 +1,6 @@
 # EngiScroll 2.0.0
 
-EngiScrolls publishes versioned specifications, indexes approved entries, validates integrity and provenance, moderates submissions, renders documentation and distributes immutable packages. Human operators and authorized agents do the engineering. EngiScroll Onboarding teaches agents how to package future knowledge. The registry has no authoring editor, executable scroll language or execution service.
+EngiScrolls publishes versioned specifications, certifies signed revisions automatically, renders documentation and lets agents verify packages directly from GitHub. Human operators and authorized agents do the engineering. EngiScroll Onboarding teaches agents how to package future knowledge. EngiScrolls has no authoring editor, executable scroll language or execution service.
 
 ## Package layout
 
@@ -16,14 +16,13 @@ Use a directory named for the manifest ID when installing as an Agent Skill. A G
 | LICENSE | Package redistribution terms and any applicable notices |
 | requirements.json | Environment, tools, dependencies and capabilities the operator may authorize |
 
-Optional files include CLAUDE.md, inputs.schema.json, Markdown references, SVG assets, text source, scripts, native manifests and lockfiles, templates, tests, and sanitized evidence. Keep installed dependencies, build output and local execution records outside the approved package root. Use . as the registry root only when the entire repository tree is a package.
+Optional files include CLAUDE.md, inputs.schema.json, Markdown references, SVG assets, text source, scripts, native manifests and lockfiles, templates, tests, and sanitized evidence. Keep installed dependencies, build output and local execution records outside the approved package root. Use . as the package root only when the entire repository tree is a package.
 
 ## Versions and validation
 
-The manifest declares schemaVersion 2.0.0 and the exact canonical $schema URL. Its version field is the scroll's own SemVer. The registry record independently uses schemaVersion 2 and identifies the package root and full Git SHA. Requirements and optional execution records have their own 1.0.0 contracts. Schema revisions get new immutable URLs. Existing versions keep their meanings and rendering behavior. The registry uses trusted local schemas and never retrieves an author-specified schema. Input schemas are inert documentation and checked against Draft 2020-12 without resolving external references.
+The manifest declares schemaVersion 2.0.0 and the exact canonical $schema URL. Its version field is the scroll's own SemVer. An EngiScrolls certificate identifies the package root and the full Git SHA of the certified commit. Requirements and optional execution records have their own 1.0.0 contracts. Schema revisions get new immutable URLs. Existing versions keep their meanings and rendering behavior. The registry uses trusted local schemas and never retrieves an author-specified schema. Input schemas are inert documentation and checked against Draft 2020-12 without resolving external references.
 
 - Manifest: https://patternity.github.io/engiscrolls/schemas/manifest/2.0.0/schema.json
-- Registry: https://patternity.github.io/engiscrolls/schemas/registry/2/schema.json
 - Requirements: https://patternity.github.io/engiscrolls/schemas/requirements/1.0.0/schema.json
 - Execution: https://patternity.github.io/engiscrolls/schemas/execution/1.0.0/schema.json
 
@@ -33,30 +32,28 @@ Each package may have up to 96 files, 256 KiB per file and 2 MiB total. Files mu
 
 ## Rendering and distribution
 
-| Capability | Manifest 1.0.0 | Manifest 2.0.0 |
-| --- | --- | --- |
-| Canonical public document | SCROLL.md | README.md |
-| Ordinary Markdown and fenced code | Yes | Yes |
-| Tables and recognized code highlighting | No | Yes |
-| Package-local SVG and cover | No | Yes |
-| Raw HTML, scripts, custom CSS, frames, video and Mermaid rendering | Disabled | Disabled |
+| Capability | Manifest 2.0.0 |
+| --- | --- |
+| Canonical public document | README.md |
+| Ordinary Markdown and fenced code | Yes |
+| Tables and recognized code highlighting | Yes |
+| Package-local SVG and cover | Yes |
+| Raw HTML, scripts, custom CSS, frames, video and Mermaid rendering | Disabled |
 
-SVG is restricted to basic shapes, text and non-interactive presentation attributes. Script, external resources, style, events, animation and embedded markup are forbidden. The Pages build emits only validated SVG separately for rendering. The complete package ZIP is generated from verified file bytes at the approved revision. The archive has a SHA-256 checksum and a sorted inventory with a digest and byte size for every file. Its static URL includes the approved Git SHA and archive digest. Review scope and verify integrity before using the package. Registry approval and signatures do not establish engineering correctness or safety.
-
-The legacy two-file specification and schema remain accessible. Existing legacy entries retain their original presentation.
+SVG is restricted to basic shapes, text and non-interactive presentation attributes. Script, external resources, style, events, animation and embedded markup are forbidden. The certificate signs the sorted inventory of every package file with its size and SHA-256 digest. The site and the agent client read files from the certified commit and accept only bytes that match it.
 
 ## Agent use
 
-For one-time use, select **Copy for Agent**, paste into your AI agent and describe your task. Select **Copy Link** to share the public EngiScroll URL instead. The link identifies the approved revision, package, checksum, inventory and skill entrypoint without JavaScript. An agent with the necessary permissions retrieves the approved ZIP, verifies its checksum and inventory, extracts it into an authorized location, checks the requirements and reads SKILL.md. If a capability is unavailable, the agent asks for the specific help it needs. **Download Package** is available for offline use. **View Source** opens the approved Git revision. Installation is optional and requires a deliberate operator choice. For a project skill, place the reviewed folder under .agents/skills/ on Codex or .claude/skills/ on Claude Code. Codex user-wide discovery uses ~/.agents/skills/ and Claude Code local personal discovery uses ~/.claude/skills/. Prefer project scope and consult vendor documentation for cloud or organization-managed settings. Other Agent Skills runtimes use their own discovery paths. A Claude project can reference @AGENTS.md in CLAUDE.md separately. Runtime-specific behavior should be described as verified only when actually tested.
+For one-time use, select **Copy for Agent**, paste into your AI agent and describe your task. The copied text pins the repository, the certified revision, the commit that holds the certificate and its SHA-256. An agent with the necessary permissions verifies the certificate and fresh trust, downloads the source archive of the certified revision once, checks every package file against the signed inventory and installs it as an Agent Skill. Select **Copy Link** to share the public EngiScroll page instead.
 
 - Agent Skills: https://agentskills.io/specification
 - Codex: https://developers.openai.com/codex/skills
 - Claude Code skills: https://code.claude.com/docs/en/skills
 - Claude Code memory and imports: https://code.claude.com/docs/en/memory
 
-## Community and agent permissions
+## Feedback
 
-Follow the [community and agent operations guide](community.md) for EngiScroll Feedback, project attribution and account-bound local permissions. Authenticated social actions belong to GitHub.
+With the user's consent, report reproducible defects and outdated instructions through the GitHub Issues of the scroll's source repository. Name the certified revision, a sanitized environment, the reproduction, and the expected and observed behavior. Authenticated actions belong to GitHub.
 
 ## Optional execution handoff
 

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { PackageStore } from '../local-packages';
-import { privateDirectory, readPrivateFile, withLock, writePrivateFile } from '../v3/state';
+import { PackageStore } from './store';
+import { privateDirectory, readPrivateFile, withLock, writePrivateFile } from './state';
 import { api, packageFromArchive, request } from './http';
 import {
   certificatePath, checkTrustUpdate, sha256, timestamp, verifyCertificate, verifyTrust, type TrustRoot, type TrustSnapshot2,

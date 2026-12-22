@@ -16,7 +16,7 @@ test('every published specification has release notes, documents and a schema; l
   assert.equal(specDocument('community-trust.md'), `specification/${specVersions.find(version => 'community-trust.md' in specReleases[version].documents)}/community-trust.md`);
   assert.throws(() => specDocument('missing.md'));
   // No site source may pin a specification version outside the release registry.
-  for (const file of ['src/main.tsx', 'src/AgentView.tsx', 'src/resolution.ts', 'src/PackageDetail.tsx', 'vite.config.ts']) {
+  for (const file of ['src/main.tsx', 'src/AgentView.tsx', 'src/PackageDetail.tsx', 'src/catalog.ts', 'vite.config.ts']) {
     assert.equal(/['"`/ ]\d+\.\d+\.\d+['"`/.]/.exec(readFileSync(file, 'utf8'))?.[0], undefined, file);
   }
 });

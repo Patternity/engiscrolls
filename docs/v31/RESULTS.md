@@ -1,5 +1,7 @@
 # EngiScrolls 3.1 results and measurements
 
+> Record of the pre-release verification and the real GitHub pilot (2026-12-22). Test counts and bundle sizes refer to that point; the registry-era code they mention has since been removed.
+
 Base: `Patternity/engiscrolls` main `f3d472f`. All 3.1 work is local and
 unpublished. No GitHub App, secret, Issue, comment, certificate or production
 change was made. Real GitHub was used read-only.

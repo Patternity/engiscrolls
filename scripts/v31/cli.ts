@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { signBytes } from '../v3/certificate';
+import { signBytes } from './sign';
 import { preferencesHome } from '../preferences';
 import { decide } from './decide';
 import { deliver, existingCertificate, issueCertificate, repositoryToken, requesterIsAdmin } from './deliver';
 import { cleanup, moderate, pending, reply, screen, type Accepted, type IntakeConfig, type TrustContent } from './intake';
 import { consume, acceptTrust } from './consume';
 import { request } from './http';
-import { trustAuthority, trustBytes, trustEnvelope, type TrustRoot, type TrustSnapshot2 } from '../../src/v31/core';
+import { canonical, delegationDomain, trustAuthority, trustBytes, trustEnvelope, type TrustRoot, type TrustSnapshot2 } from '../../src/v31/core';
 
 const env = (name: string) => { const value = process.env[name]; if (!value) throw new Error(`${name} is required`); return value; };
 const json = async <T>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T;
@@ -78,13 +78,21 @@ async function run(): Promise<unknown> {
       return moderate(content, change, Number(env('ENGISCROLLS_ACTOR_ID')), moderators);
     }
     case 'prepare-delegation': {
-      // Unsigned delegation for the offline root; sign it with scripts/v3/cli.ts sign-trust-delegation (same format).
+      // Unsigned delegation for the offline root; the owner signs it with sign-delegation.
       const [contentPath, snapshotFingerprint, snapshotKeyPath, days] = args;
       const content = await json<TrustContent>(contentPath);
       const now = Math.floor(Date.now() / 1000) * 1000;
       if (!/^[A-F0-9]{40}$/.test(snapshotFingerprint) || !(Number(days) > 0 && Number(days) <= 400)) throw new Error('prepare-delegation CONTENT SNAPSHOT_FINGERPRINT SNAPSHOT_PUBLIC_KEY DAYS(1-400)');
       return { version: 1, generatedAt: new Date(now).toISOString(), expiresAt: new Date(now + Number(days) * 86400_000).toISOString(),
         authority: await trustAuthority(content), keys: [{ fingerprint: snapshotFingerprint, publicKey: await readFile(snapshotKeyPath, 'utf8') }] };
+    }
+    case 'sign-delegation': {
+      // Run by the owner with the offline root keyring; signs exactly the prepared delegation.
+      const [delegationPath, rootFingerprint] = args;
+      const delegation = await json<Record<string, unknown>>(delegationPath);
+      const bytes = Buffer.from(delegationDomain + canonical(delegation) + '\n');
+      process.stdout.write(JSON.stringify({ message: bytes.toString('base64'), signature: signBytes(bytes, rootFingerprint) }) + '\n');
+      return;
     }
     case 'sign-trust': {
       const [contentPath, sequence, fingerprint, delegationPath] = args;

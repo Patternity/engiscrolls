@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { blobId } from '../github';
 import { sha256, validatePackage } from '../validate-package';
-import { checkAuthorship } from '../agent-policy';
-import { screenPackage } from '../validate-scroll';
+import { checkAuthorship } from './authorship';
+import { screenPackage } from './screening';
 import { verifyCommit } from '../verify-signatures';
 import { api, HttpFailure, packageFromArchive } from './http';
 import {

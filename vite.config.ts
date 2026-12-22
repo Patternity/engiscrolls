@@ -1,29 +1,26 @@
-import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
-import { writeScrollPages } from './scripts/scroll-pages';
+import { legacyAddresses } from './src/legacy-addresses';
 import { specReleases, specSourceDirectory, specVersions } from './src/spec-version';
 
 export default defineConfig({
   base: './',
   plugins: [{
     name: 'versioned-schema-assets',
-    async closeBundle() {
+    closeBundle() {
       cpSync('schemas', 'dist/schemas', { recursive: true });
       mkdirSync('dist/specification', { recursive: true });
       // Every release with documents is published under its full version, from specification/v<major>[.<minor>].
       for (const version of specVersions.filter(item => Object.keys(specReleases[item]?.documents ?? {}).length)) {
         cpSync(specSourceDirectory(version), 'dist/specification/' + version, { recursive: true });
       }
-      // The original 1.0.0 release is a single document at the specification root.
-      copyFileSync('specification/README.md', `dist/specification/${specVersions[specVersions.length - 1]}.md`);
-      // The 1.0.0 document links to its templates by relative path.
-      for (const template of ['SCROLL.template.md', 'scroll.template.json']) {
-        copyFileSync('specification/' + template, 'dist/specification/' + template);
+      // Static pages of the retired registry forward to the certified 3.1 page of the same scroll.
+      for (const [id, repositoryId] of Object.entries(legacyAddresses)) {
+        const target = `../../../#/s/${repositoryId}`;
+        mkdirSync(`dist/scroll/${id}`, { recursive: true });
+        writeFileSync(`dist/scroll/${id}/index.html`, `<!doctype html><meta charset="utf-8"><title>EngiScroll</title>` +
+          `<meta http-equiv="refresh" content="0; url=${target}"><link rel="canonical" href="${target}"><a href="${target}">Open this EngiScroll</a>\n`);
       }
-      if (!existsSync('dist/community.json')) writeFileSync('dist/community.json', JSON.stringify({
-        version: 1, generatedAt: '', projects: { status: 'unavailable', projects: [] }, repos: {}, authors: {}, byScroll: {},
-      }));
-      await writeScrollPages('dist');
     },
   }],
 });

@@ -1,7 +1,7 @@
 # EngiScrolls 3.1 architecture
 
-Status: implemented and tested locally. Not deployed. Production still serves
-the legacy registry.
+Status: in production since 2026-12-22. It replaced the registry and the 3.0
+certification design, which were removed.
 
 ## Principle
 
@@ -130,11 +130,10 @@ a monotonic `sequence` and never forget a revocation.
 | Rollback protection | Issue history | Per-client `latest.json`; explicit pins are reported as `historical` |
 | Trust | Trust Snapshot 1 | Trust Snapshot 2 (same root, same snapshot key, new issuer key) |
 | Agent-only | Publisher grant | Same policy as general |
-| Legacy registry and 3.0 data | Frozen | Untouched; readable in compatibility mode only |
+| Registry, catalog.json, community index | Frozen | Removed; retired scroll addresses forward to 3.1 pages |
 
 Unchanged: the package format (manifest 2.0.0/2.1.0, requirements 1.0.0),
-`validatePackage`, the local package store and the OpenPGP root. The legacy
-build remains the default. `VITE_ENGISCROLLS_MODE=v31` selects 3.1.
+`validatePackage`, the local package store and the OpenPGP root.
 
 ## Guarantees and their limits
 
