@@ -197,3 +197,30 @@ test('3.1 JSON Schemas agree with the versioned parser', async () => {
     assert.equal(accepts(core.checkTrust, value), valid);
   }
 });
+
+test('local package validation ignores a merged 3.1 certificate, as the decision does', async () => {
+  const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { execFileSync } = await import('node:child_process');
+  const { schemaBase } = await import('../src/package-model');
+  const directory = await mkdtemp(join(tmpdir(), 'engiscrolls-cli-'));
+  try {
+    const files: Record<string, string> = {
+      'scroll.json': JSON.stringify({ $schema: schemaBase + 'manifest/2.1.0/schema.json', schemaVersion: '2.1.0', id: 'cli-check', version: '1.0.0',
+        title: 'CLI check scroll', description: 'Validate locally.', authors: ['Fixture'], license: 'MIT', type: 'Implementation', categories: ['Developer Tools'],
+        audience: 'general', authorship: 'human', entrypoints: { readme: 'README.md', scroll: 'SCROLL.md', skill: 'SKILL.md', agents: 'AGENTS.md' }, requirements: 'requirements.json' }),
+      'requirements.json': JSON.stringify({ $schema: schemaBase + 'requirements/1.0.0/schema.json', schemaVersion: '1.0.0', operatingSystems: ['any'],
+        architectures: ['any'], agentCapabilities: ['Read files'], tools: [], network: 'none' }),
+      'README.md': '# CLI check\n', 'SCROLL.md': '# Method\n', 'AGENTS.md': '# Scope\n', LICENSE: 'MIT',
+      'SKILL.md': '---\nname: cli-check\ndescription: Check.\n---\n\nFollow SCROLL.md.\n',
+    };
+    for (const [name, text] of Object.entries(files)) await writeFile(join(directory, name), text);
+    const run = () => JSON.parse(execFileSync('npx', ['tsx', 'scripts/package-cli.ts', directory], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) as { files: unknown[] };
+    assert.equal(run().files.length, 7);
+    await writeFile(join(directory, 'ENGISCROLL.cert.json'), JSON.stringify({ message: Buffer.alloc(600, 1).toString('base64') }));
+    assert.equal(run().files.length, 7, 'the certificate is repository metadata, not a package file');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

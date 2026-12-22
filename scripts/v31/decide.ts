@@ -99,7 +99,10 @@ export async function decide(input: {
       pkg = validatePackage(files);
       checkAuthorship(repo.full_name, pkg.manifest);
     } catch (error) {
-      return invalid('package-invalid', error instanceof Error ? error.message : 'Package validation failed.', 'Fix the package and request a new signed SHA.');
+      const message = error instanceof Error ? error.message : 'Package validation failed.';
+      return invalid('package-invalid', message, /authorship|reserved agent repository name/i.test(message)
+        ? 'Agent authorship needs a repository named ngscroll-ai-*, collaborative authorship ngscroll-ai-collab-*, and Agent Only needs one of them: rename the repository or change authorship, then request again.'
+        : 'Fix the package and request a new signed SHA.');
     }
     const signals = screenPackage(pkg.files);
     const blocking = signals.filter(signal => blockingSignals.has(signal));

@@ -56,7 +56,8 @@ jobs:
     if: needs.screen.outputs.requests != '[]' && needs.screen.outputs.requests != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions:
+      contents: read
     outputs:
       authority: ${{ steps.authorize.outputs.authority }}
     steps:
@@ -73,6 +74,7 @@ jobs:
           REQUESTS: ${{ needs.screen.outputs.requests }}
           APP_KEY: ${{ secrets.ENGISCROLLS_APP_PRIVATE_KEY }}
           ENGISCROLLS_APP_ID: ${{ vars.ENGISCROLLS_APP_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           export ENGISCROLLS_APP_KEY_FILE="$RUNNER_TEMP/app.pem"
           umask 077 && printf '%s\n' "$APP_KEY" > "$ENGISCROLLS_APP_KEY_FILE"
@@ -81,7 +83,7 @@ jobs:
           echo '[]' > authority.json
           for i in $(seq 0 $(( $(jq length requests.json) - 1 )) | head -n 10); do
             jq ".[$i]" requests.json > request.json
-            npx tsx scripts/v31/cli.ts authorize request.json > one.json || jq -n --slurpfile r request.json '{requestId:$r[0].requestId, repositoryId:$r[0].request.repositoryId, requesterId:$r[0].requester.id, installed:false, admin:false}' > one.json
+            npx tsx scripts/v31/cli.ts authorize request.json > one.json || jq -n --slurpfile r request.json '{requestId:$r[0].requestId, repositoryId:$r[0].request.repositoryId, requesterId:$r[0].requester.id, installed:false, admin:false, failed:true}' > one.json
             jq -c --slurpfile a one.json '. + $a' authority.json > next.json && mv next.json authority.json
           done
           printf 'authority=%s\n' "$(cat authority.json)" >> "$GITHUB_OUTPUT"
