@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { specReleases } from './spec-version';
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -16,11 +17,7 @@ import type { Scroll } from './model';
 import { agentPrompt } from './resolution';
 import { approvalLabel } from './agent-catalog';
 
-export const markdownCapabilities = {
-  '1.0.0': { tables: false, syntaxHighlighting: false, localImages: false },
-  '2.0.0': { tables: true, syntaxHighlighting: true, localImages: true },
-  '2.1.0': { tables: true, syntaxHighlighting: true, localImages: true },
-} as const;
+export const markdownCapabilities = Object.fromEntries(Object.entries(specReleases).map(([version, release]) => [version, release.markdown]));
 
 const highlight = createLowlight({ bash, sh: bash, json, javascript, js: javascript, typescript, ts: typescript,
   python, py: python, yaml });

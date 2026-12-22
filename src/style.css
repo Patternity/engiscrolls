@@ -471,3 +471,7 @@ body { overflow-x: clip }
   #root:has(.catalog-intro) .nav-submit,
   #root:has(.catalog-intro) .nav-submit-label { transition: none }
 }
+
+/* The catalog hero reacts to drag and wheel gestures; only its search field keeps text selection. */
+.catalog-intro { -webkit-user-select: none; user-select: none }
+.catalog-intro input, .catalog-intro textarea { -webkit-user-select: text; user-select: text }

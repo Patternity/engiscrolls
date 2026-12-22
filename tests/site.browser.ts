@@ -434,3 +434,14 @@ test('relative links in the published specification documents resolve', async ({
   }
   expect(broken).toEqual([]);
 });
+
+test('home caption and specification page follow the newest published specification', async ({ page }) => {
+  const index = JSON.parse(await readFile('schemas/index.json', 'utf8')) as { manifest: string[] };
+  const newest = [...index.manifest].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1)!;
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await page.goto('./');
+  await expect(page.locator('.diagram-caption')).toContainText(`Spec ${newest}`);
+  // A specification release must also document itself first on the Specification page.
+  await page.goto('./#/specification');
+  await expect(page.locator('.panel h2').first()).toHaveText(`Version ${newest}`);
+});

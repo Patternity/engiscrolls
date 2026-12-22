@@ -4,9 +4,10 @@ import { RepositoryStars, ScrollAuthor } from './Community';
 import type { CommunitySnapshot } from './community-model';
 import type { Scroll, ScrollRevision } from './model';
 import './agent-view.css';
+import { specDocument } from './spec-version';
 
 const base = import.meta.env.BASE_URL;
-export const trustPolicy = base + 'specification/2.1.0/community-trust.md';
+export const trustPolicy = base + specDocument('community-trust.md');
 
 export function AgentHome({ total }: { total?: number }) {
   return <section className="terminal-welcome">
