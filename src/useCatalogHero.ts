@@ -6,6 +6,7 @@ const short = '(min-width: 761px) and (max-height: 580px)';
 export function useCatalogHero(restoredOffset: number) {
   const results = useRef<HTMLElement>(null);
   const [stage, setStage] = useState<0 | 1 | 2>(() => matchMedia(short).matches || (matchMedia(desktop).matches && restoredOffset > 0) ? 1 : 0);
+  const currentStage = useRef(stage);
   useEffect(() => {
     const pane = results.current;
     if (!pane) return;
@@ -17,25 +18,31 @@ export function useCatalogHero(restoredOffset: number) {
     let wheelTime = -Infinity;
     let wheelStepped = false;
     let dragTop: number | undefined;
+    function transition(next: 0 | 1 | 2) {
+      currentStage.current = next;
+      setStage(next);
+    }
     function reset() {
       distance = 0;
       wheelStepped = false;
-      setStage(small.matches ? 1 : 0);
+      transition(small.matches ? 1 : 0);
     }
     function step(direction: number) {
-      setStage(previous => direction > 0 ? (previous === 0 ? 1 : 2) : (previous === 2 ? 1 : 0));
+      const previous = currentStage.current;
+      transition(direction > 0 ? (previous === 0 ? 1 : 2) : (previous === 2 ? 1 : 0));
     }
     function intent(delta: number, fromWheel = false) {
       if (!wide.matches || !delta) return;
       const now = performance.now();
       if (now - last > 220 || Math.sign(distance) !== Math.sign(delta)) distance = 0;
       last = now;
-      if (delta < 0 && pane!.scrollTop > 1) {
+      const revealingSearch = delta < 0 && currentStage.current === 2;
+      if (delta < 0 && !revealingSearch && pane!.scrollTop > 1) {
         distance = 0;
         return;
       }
       distance += delta;
-      if (Math.abs(distance) >= 32) {
+      if (Math.abs(distance) >= (revealingSearch && fromWheel ? 48 : 32)) {
         if (fromWheel) wheelStepped = true;
         step(distance);
         distance = 0;

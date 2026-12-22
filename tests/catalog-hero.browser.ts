@@ -95,6 +95,16 @@ test('two separate gestures hide and restore the toolbar before changing the ful
 
   await page.mouse.wheel(0, 100);
   await expect(hero).toHaveAttribute('data-hidden', 'false');
+  // The compact search row keeps its 42px controls centred with 16px above and below.
+  const band = (await hero.boundingBox())!;
+  const row = (await page.locator('.catalog-search').boundingBox())!;
+  expect(row.y - band.y).toBeCloseTo(16, 0);
+  expect(band.y + band.height - row.y - row.height).toBeCloseTo(16, 0);
+  for (const control of [search, page.getByRole('combobox', { name: 'Sort' }), page.locator('.catalog-toolbar-title')]) {
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height / 2).toBeCloseTo(row.y + row.height / 2, 0);
+  }
+  expect((await search.boundingBox())!.height).toBe(42);
   const compactHeight = (await results.boundingBox())!.height;
   await page.waitForTimeout(240);
   await page.mouse.wheel(0, 100);
@@ -109,4 +119,51 @@ test('two separate gestures hide and restore the toolbar before changing the ful
   await page.waitForTimeout(240);
   await page.mouse.wheel(0, -100);
   await expect(hero).toHaveAttribute('data-compact', 'false');
+});
+
+test('upward wheel intent reveals search before reaching the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const items = Array.from({ length: 10 }, (_, index) => ({
+    ...scroll, entry: { ...scroll.entry, id: `123/reveal-${index}` },
+  }));
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: items } }));
+  await page.goto('./#/catalog');
+  const results = page.locator('.catalog-content');
+  await results.focus();
+  await page.keyboard.press('PageDown');
+  await page.keyboard.press('PageDown');
+  const hero = page.locator('.catalog-intro');
+  await expect(hero).toHaveAttribute('data-hidden', 'true');
+  await expect.poll(() => results.evaluate(el => el.scrollTop)).toBeGreaterThan(300);
+  await results.dispatchEvent('wheel', { deltaY: -24 });
+  await expect(hero).toHaveAttribute('data-hidden', 'true');
+  await results.dispatchEvent('wheel', { deltaY: -24 });
+  await expect(hero).toHaveAttribute('data-hidden', 'false');
+  await expect(hero).toHaveAttribute('data-compact', 'true');
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  expect(await results.evaluate(el => el.scrollTop)).toBeGreaterThan(300);
+});
+
+test('the expanded catalog heading keeps its descenders inside the clipped hero pane', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  for (const width of [800, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('./#/catalog');
+    await page.evaluate(() => document.fonts.ready);
+    const overflow = await page.locator('.catalog-presentation h1').evaluate(heading => {
+      const marker = document.createElement('span');
+      marker.style.display = 'inline-block';
+      heading.appendChild(marker);
+      const baseline = marker.getBoundingClientRect().bottom;
+      marker.remove();
+      const style = getComputedStyle(heading);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const descent = context.measureText('gjpqy').actualBoundingBoxDescent;
+      return baseline + descent - heading.closest('.catalog-presentation')!.getBoundingClientRect().bottom;
+    });
+    expect(overflow, `descender overflow at ${width}px`).toBeLessThanOrEqual(0);
+  }
 });
