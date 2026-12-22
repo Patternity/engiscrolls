@@ -168,12 +168,16 @@ test('the expanded catalog heading keeps its descenders inside the clipped hero 
   }
 });
 
-test('catalog hero text is not selectable except the search field', async ({ page }) => {
+test('no hero text is selectable; the catalog search field still is', async ({ page }) => {
   await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  for (const [route, hero] of [['./', '.hero'], ['./#/catalog', '.catalog-presentation'], ['./#/specification', '.page-heading'],
+    ['./#/about', '.page-heading'], ['./#/submit', '.page-heading'], ['./#/community', '.page-heading']]) {
+    await page.goto(route);
+    await page.locator(hero).locator('h1').first().click({ clickCount: 3 });
+    expect(await page.evaluate(() => getSelection()?.toString() ?? ''), route).toBe('');
+    await page.evaluate(() => getSelection()?.removeAllRanges());
+  }
   await page.goto('./#/catalog');
-  const heading = page.locator('.catalog-presentation h1');
-  await heading.click({ clickCount: 3 });
-  expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
   const search = page.getByRole('searchbox');
   await search.fill('selectable query');
   await search.selectText();

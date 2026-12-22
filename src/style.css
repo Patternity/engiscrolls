@@ -472,6 +472,6 @@ body { overflow-x: clip }
   #root:has(.catalog-intro) .nav-submit-label { transition: none }
 }
 
-/* The catalog hero reacts to drag and wheel gestures; only its search field keeps text selection. */
-.catalog-intro { -webkit-user-select: none; user-select: none }
-.catalog-intro input, .catalog-intro textarea { -webkit-user-select: text; user-select: text }
+/* Heroes are presentation and react to drag and wheel gestures: their text is not selectable, form fields are. */
+.engineering-grid, .page-heading { -webkit-user-select: none; user-select: none }
+:is(.engineering-grid, .page-heading) :is(input, textarea) { -webkit-user-select: text; user-select: text }
