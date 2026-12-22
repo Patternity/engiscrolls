@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/certificate/2/schema.json",
+  "title": "EngiScroll Certificate 2 payload",
+  "description": "Signed fields of ENGISCROLL.cert.json. The envelope adds the exact scroll.json bytes and canonical inventory, bound by manifestSha256 and inventorySha256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "certificateId",
+    "issuer",
+    "issuedAt",
+    "policy",
+    "decision",
+    "level",
+    "repositoryId",
+    "ownerId",
+    "packageRoot",
+    "revision",
+    "scrollId",
+    "release",
+    "manifestVersion",
+    "manifestSha256",
+    "inventorySha256",
+    "audience",
+    "authorship",
+    "requesterId",
+    "signerId",
+    "warnings"
+  ],
+  "properties": {
+    "format": {
+      "const": "engiscroll-certificate"
+    },
+    "version": {
+      "const": 2
+    },
+    "certificateId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "issuer": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,64}$"
+    },
+    "issuedAt": {
+      "type": "string",
+      "maxLength": 24,
+      "format": "date-time"
+    },
+    "policy": {
+      "const": "automated-v1"
+    },
+    "decision": {
+      "const": "automated"
+    },
+    "level": {
+      "const": "automated-validation"
+    },
+    "repositoryId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "ownerId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "packageRoot": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^(\\.|[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*){0,7})$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "scrollId": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "release": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "manifestVersion": {
+      "enum": [
+        "2.0.0",
+        "2.1.0"
+      ]
+    },
+    "manifestSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "inventorySha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "audience": {
+      "enum": [
+        "general",
+        "agent-only"
+      ]
+    },
+    "authorship": {
+      "enum": [
+        "human",
+        "agent",
+        "collaborative"
+      ]
+    },
+    "requesterId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "signerId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "maxLength": 80
+      }
+    }
+  }
+}

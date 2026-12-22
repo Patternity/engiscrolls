@@ -1,0 +1,180 @@
+name: Certification intake
+# EngiScrolls 3.1 automated certification. Inactive until the owner sets
+# ENGISCROLLS_V31_INTAKE=enabled and ENGISCROLLS_INTAKE_ISSUE. No job waits for
+# a person; no job executes code from the submitted repository.
+on:
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions: {}
+env:
+  ENGISCROLLS_INTAKE_REPOSITORY: Patternity/engiscrolls
+  ENGISCROLLS_INTAKE_REPOSITORY_ID: ${{ github.repository_id }}
+  ENGISCROLLS_INTAKE_ISSUE: ${{ vars.ENGISCROLLS_INTAKE_ISSUE }}
+  ENGISCROLLS_INTAKE_DELETE_COMMANDS: ${{ vars.ENGISCROLLS_INTAKE_DELETE_COMMANDS }}
+jobs:
+  screen:
+    if: >-
+      vars.ENGISCROLLS_V31_INTAKE == 'enabled' && github.repository == 'Patternity/engiscrolls' &&
+      (github.event_name != 'issue_comment' || (github.event.issue.number == fromJSON(vars.ENGISCROLLS_INTAKE_ISSUE) &&
+      !github.event.issue.pull_request && github.event.comment.user.type == 'User' && startsWith(github.event.comment.body, '/certify ')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: read
+    outputs:
+      requests: ${{ steps.screen.outputs.requests }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - id: screen
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = issue_comment ]; then
+            npx tsx scripts/v31/cli.ts screen "$GITHUB_EVENT_PATH" > screened.json
+            jq -c 'if .state == "accepted" then [.accepted] else [] end' screened.json > requests.json
+          else
+            npx tsx scripts/v31/cli.ts recover > events.json
+            echo '[]' > requests.json
+            for i in $(seq 0 $(( $(jq length events.json) - 1 ))); do
+              jq ".[$i]" events.json > event.json
+              npx tsx scripts/v31/cli.ts screen event.json | jq -c 'select(.state == "accepted") | .accepted' >> accepted.jsonl || true
+            done
+            [ -f accepted.jsonl ] && jq -cs '.' accepted.jsonl > requests.json || true
+          fi
+          printf 'requests=%s\n' "$(cat requests.json)" >> "$GITHUB_OUTPUT"
+  authorize:
+    needs: screen
+    if: needs.screen.outputs.requests != '[]' && needs.screen.outputs.requests != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    outputs:
+      authority: ${{ steps.authorize.outputs.authority }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - id: authorize
+        name: Read the requester's role with a metadata-only installation token
+        env:
+          REQUESTS: ${{ needs.screen.outputs.requests }}
+          APP_KEY: ${{ secrets.ENGISCROLLS_APP_PRIVATE_KEY }}
+          ENGISCROLLS_APP_ID: ${{ vars.ENGISCROLLS_APP_ID }}
+        run: |
+          export ENGISCROLLS_APP_KEY_FILE="$RUNNER_TEMP/app.pem"
+          umask 077 && printf '%s\n' "$APP_KEY" > "$ENGISCROLLS_APP_KEY_FILE"
+          trap 'rm -f "$ENGISCROLLS_APP_KEY_FILE"' EXIT
+          printf '%s' "$REQUESTS" > requests.json
+          echo '[]' > authority.json
+          for i in $(seq 0 $(( $(jq length requests.json) - 1 )) | head -n 10); do
+            jq ".[$i]" requests.json > request.json
+            npx tsx scripts/v31/cli.ts authorize request.json > one.json || jq -n --slurpfile r request.json '{requestId:$r[0].requestId, repositoryId:$r[0].request.repositoryId, requesterId:$r[0].requester.id, installed:false, admin:false}' > one.json
+            jq -c --slurpfile a one.json '. + $a' authority.json > next.json && mv next.json authority.json
+          done
+          printf 'authority=%s\n' "$(cat authority.json)" >> "$GITHUB_OUTPUT"
+  sign:
+    needs: [screen, authorize]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Read-only token for public API reads; the issuer key never shares a job with a write credential.
+    permissions:
+      contents: read
+    outputs:
+      results: ${{ steps.sign.outputs.results }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - id: sign
+        name: Decide and sign (repeats every check; signs nothing prepared elsewhere)
+        env:
+          REQUESTS: ${{ needs.screen.outputs.requests }}
+          AUTHORITY: ${{ needs.authorize.outputs.authority }}
+          ISSUER_SIGNING_KEY: ${{ secrets.ENGISCROLLS_V31_ISSUER_KEY }}
+          ISSUER_PASSPHRASE: ${{ secrets.ENGISCROLLS_V31_ISSUER_PASSPHRASE }}
+          ENGISCROLLS_V31_ISSUER: patternity-automated
+          ENGISCROLLS_V31_ISSUER_FINGERPRINT: ${{ vars.ENGISCROLLS_V31_ISSUER_FINGERPRINT }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg" ENGISCROLLS_STATE="$RUNNER_TEMP/state"
+          mkdir -m 700 "$GNUPGHOME" "$ENGISCROLLS_STATE"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$ISSUER_PASSPHRASE" > "$GNUPGHOME/passphrase"
+          printf 'batch\npinentry-mode loopback\npassphrase-file %s\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/gpg.conf"
+          printf '%s\n' "$ISSUER_SIGNING_KEY" | gpg --import 2>/dev/null
+          printf '%s' "$REQUESTS" > requests.json
+          printf '%s' "$AUTHORITY" > authority.json
+          echo '[]' > results.json
+          for i in $(seq 0 $(( $(jq length requests.json) - 1 )) | head -n 10); do
+            jq ".[$i]" requests.json > request.json
+            jq ".[$i]" authority.json > authority-one.json
+            npx tsx scripts/v31/cli.ts decide-sign request.json authority-one.json > signed.json || jq -n '{state:"retry",code:"signing-failed",message:"Temporary failure; the request will be retried."}' > signed.json
+            jq -c --slurpfile r request.json --slurpfile s signed.json '. + [{request: $r[0], signed: $s[0]}]' results.json > next.json && mv next.json results.json
+          done
+          printf 'results=%s\n' "$(cat results.json)" >> "$GITHUB_OUTPUT"
+  deliver:
+    needs: sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Deliver through the GitHub App, one pull request per operation
+        env:
+          RESULTS: ${{ needs.sign.outputs.results }}
+          APP_KEY: ${{ secrets.ENGISCROLLS_APP_PRIVATE_KEY }}
+          ENGISCROLLS_APP_ID: ${{ vars.ENGISCROLLS_APP_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export ENGISCROLLS_STATE="$RUNNER_TEMP/state" ENGISCROLLS_APP_KEY_FILE="$RUNNER_TEMP/app.pem"
+          mkdir -m 700 "$ENGISCROLLS_STATE"
+          umask 077 && printf '%s\n' "$APP_KEY" > "$ENGISCROLLS_APP_KEY_FILE"
+          trap 'rm -f "$ENGISCROLLS_APP_KEY_FILE"' EXIT
+          printf '%s' "$RESULTS" > results.json
+          for i in $(seq 0 $(( $(jq length results.json) - 1 ))); do
+            jq ".[$i].request" results.json > request.json
+            jq ".[$i].signed" results.json > signed.json
+            npx tsx scripts/v31/cli.ts deliver request.json signed.json || echo "Delivery $i failed; the next scheduled run retries it."
+          done
+  cleanup:
+    if: vars.ENGISCROLLS_V31_INTAKE == 'enabled' && github.event_name != 'issue_comment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENGISCROLLS_BOT_ID: '41898282'
+        run: npx tsx scripts/v31/cli.ts cleanup

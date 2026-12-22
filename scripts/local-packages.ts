@@ -243,6 +243,46 @@ export class PackageStore {
     return { ...result, reused: false };
   }
 
+  /**
+   * Reuses or atomically installs a package whose exact file list is known
+   * from a verified inventory. `load` is called only when no complete verified
+   * copy exists; the loaded bytes must match the inventory exactly.
+   */
+  async acquireInventory(segments: string[], inventory: readonly PackageFile[], load: () => Promise<ReadonlyMap<string, Buffer>>, offline = false) {
+    check(segments.length > 0 && segments.every(part => /^[A-Za-z0-9_.-]{1,80}$/.test(part) && part !== '.' && part !== '..'), 'Invalid cache key');
+    const expected = new Map(inventory.map(item => [item.path, item]));
+    check(expected.size === inventory.length && inventory.every(item => packagePath(item.path)), 'Invalid package inventory');
+    const directory = join(this.home, 'packages', ...segments);
+    try {
+      await this.directories(directory, false);
+      await this.verifyDirectory(directory, expected);
+      return { directory, reused: true };
+    } catch (error) {
+      if (!missing(error)) throw error;
+      try { await lstat(directory); throw new Error('Local package is incomplete'); }
+      catch (rootError) { if (!missing(rootError)) throw rootError; }
+    }
+    check(!offline, 'No cached package for this revision');
+    const files = await load();
+    check(files.size === expected.size, 'Downloaded package does not match the inventory');
+    for (const [path, bytes] of files) {
+      const item = expected.get(path);
+      check(item && bytes.length === item.size && sha256(bytes) === item.sha256, `Downloaded file does not match the inventory: ${path}`);
+    }
+    await this.directories(dirname(directory), true);
+    const staging = await mkdtemp(join(dirname(directory), '.staging-'));
+    try {
+      for (const [path, bytes] of files) {
+        const output = join(staging, path);
+        await mkdir(dirname(output), { recursive: true, mode: 0o700 });
+        await writeFile(output, bytes, { flag: 'wx', mode: 0o600 });
+      }
+      await this.verifyDirectory(staging, expected);
+      await rename(staging, directory);
+    } finally { await rm(staging, { recursive: true, force: true }); }
+    return { directory, reused: false };
+  }
+
   async cached(id: string, revision: string) {
     const local = await this.cachedRecord(id, revision);
     check(local, 'No previously approved local metadata for this exact revision');

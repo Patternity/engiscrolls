@@ -24,6 +24,11 @@ import './style.css';
 
 const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
+// EngiScrolls 3.1 is enabled explicitly at build time; its views load OpenPGP lazily.
+const v31 = import.meta.env.VITE_ENGISCROLLS_MODE === 'v31';
+const Catalog31 = lazy(() => import('./v31/views').then(module => ({ default: module.Catalog31 })));
+const Submit31 = lazy(() => import('./v31/views').then(module => ({ default: module.Submit31 })));
+const Detail31 = lazy(() => import('./v31/views').then(module => ({ default: module.Detail31 })));
 const contribution = registry + '/blob/main/CONTRIBUTING.md';
 const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/community', 'Community Projects'], ['/specification', 'Specification'], ['/about', 'About']];
 const currentRoute = () => {
@@ -487,7 +492,10 @@ function App() {
     window.scrollTo(0, navigation.position?.page ?? 0);
     main.current?.querySelector('.catalog-content')?.scrollTo(0, navigation.position?.catalog ?? 0);
   }, [navigation]);
+  // In 3.1 the frozen legacy catalog only serves already published legacy addresses.
+  const legacyData = !v31 || route.startsWith('/scroll/') || route.startsWith('/authors/') || route === '/community';
   useEffect(() => {
+    if (!legacyData) return;
     const controller = new AbortController();
     fetch(base + 'catalog.json', { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error('Catalog request failed');
@@ -504,7 +512,7 @@ function App() {
       setState({ status: 'ready', data });
     }).catch(() => { if (!controller.signal.aborted) setState({ status: 'error' }); });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, legacyData]);
   return <>
     <a className="skip" href="#main-content" onClick={event => { event.preventDefault(); main.current?.focus(); }}>Skip to content</a>
     {agent ? <header className="terminal-header"><div className="shell">
@@ -521,7 +529,9 @@ function App() {
       {route !== '/submit' && <a className="button nav-submit" href="#/submit" aria-label="Submit" title="Submit an EngiScroll" data-microbot-site="catalog-submit"><span className="nav-submit-label">Submit</span><span aria-hidden="true">↗</span></a>}
     </div></header>}
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
-      {route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
+      {v31 && (route === '/catalog' || route === '/submit' || route.startsWith('/s/')) ? <Suspense fallback={<p role="status">Loading…</p>}>
+        {route === '/catalog' ? <Catalog31 agent={agent}/> : route === '/submit' ? <Submit31/> : <Detail31 route={route.slice(1)}/>}</Suspense> :
+        route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
         : route === '/catalog' ? (agent
           ? <AgentCatalog items={agentRows} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly}
             community={community} loading={state.status === 'loading'} error={state.status === 'error'} retry={retryCatalog}/>
