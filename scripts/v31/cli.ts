@@ -31,7 +31,9 @@ async function run(): Promise<unknown> {
       // Holds only the App key: mints a metadata-read token for the target and reads the requester's role.
       const accepted = await json<Accepted>(args[0]);
       const app = { appId: Number(env('ENGISCROLLS_APP_ID')), privateKey: await readFile(env('ENGISCROLLS_APP_KEY_FILE'), 'utf8') };
-      const repo = (await (await import('./http')).api(`/repositories/${accepted.request.repositoryId}`)).json<{ full_name: string; owner: { id: number } }>();
+      // A read-only workflow token avoids the shared anonymous limit of hosted runners.
+      const repo = (await (await import('./http')).api(`/repositories/${accepted.request.repositoryId}`, { token: process.env.GITHUB_TOKEN }))
+        .json<{ full_name: string; owner: { id: number } }>();
       const token = await repositoryToken(app, repo.full_name, accepted.request.repositoryId, repo.owner.id, { metadata: 'read' });
       return { requestId: accepted.requestId, repositoryId: accepted.request.repositoryId, requesterId: accepted.requester.id,
         installed: Boolean(token), admin: token ? await requesterIsAdmin(token, repo.full_name, repo.owner.id, accepted.requester) : false };
@@ -39,10 +41,11 @@ async function run(): Promise<unknown> {
     case 'decide-sign': {
       // The signing stage repeats the whole decision; it never signs prepared JSON from elsewhere.
       const accepted = await json<Accepted>(args[0]);
-      const authority = args[1] ? await json<{ requestId: string; repositoryId: number; requesterId: number; installed: boolean; admin: boolean }>(args[1]) : undefined;
+      const authority = args[1] ? await json<{ requestId: string; repositoryId: number; requesterId: number; installed: boolean; admin: boolean; failed?: boolean }>(args[1]) : undefined;
       if (authority && (authority.requestId !== accepted.requestId || authority.repositoryId !== accepted.request.repositoryId || authority.requesterId !== accepted.requester.id)) {
         throw new Error('Authorization result belongs to another request');
       }
+      if (authority?.failed) return { state: 'retry', code: 'authorization-unavailable', message: 'GitHub was temporarily unavailable while the requester role was checked.', fix: 'Post the same command again later.' };
       if (authority && !authority.installed) return { state: 'invalid', code: 'app-missing', message: 'The EngiScrolls GitHub App is not installed for this repository.', fix: 'Install the App for this repository and request again.' };
       const trust = await freshTrust();
       const repo = (await (await import('./http')).api(`/repositories/${accepted.request.repositoryId}`, { token: process.env.GITHUB_TOKEN }))
