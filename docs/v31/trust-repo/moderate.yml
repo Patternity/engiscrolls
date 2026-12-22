@@ -56,7 +56,8 @@ jobs:
           printf '%s' "$SNAPSHOT_PASSPHRASE" > "$GNUPGHOME/passphrase"
           printf 'batch\npinentry-mode loopback\npassphrase-file %s\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/gpg.conf"
           printf '%s\n' "$SNAPSHOT_SIGNING_KEY" | gpg --import 2>/dev/null
-          next=$(( $(jq -r '.message' v31-snapshot.json | base64 -d | tail -c +29 | jq .sequence) + 1 ))
+          next=1
+          if [ -f v31-snapshot.json ]; then next=$(( $(jq -r '.message' v31-snapshot.json | base64 -d | tail -c +29 | jq .sequence) + 1 )); fi
           npx --prefix engiscrolls tsx engiscrolls/scripts/v31/cli.ts sign-trust v31-content.json "$next" "$SNAPSHOT_FINGERPRINT" v31-delegation.json > v31-snapshot.next
           mv v31-snapshot.next v31-snapshot.json
       - name: Publish
