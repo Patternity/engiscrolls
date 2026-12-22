@@ -167,3 +167,15 @@ test('the expanded catalog heading keeps its descenders inside the clipped hero 
     expect(overflow, `descender overflow at ${width}px`).toBeLessThanOrEqual(0);
   }
 });
+
+test('catalog hero text is not selectable except the search field', async ({ page }) => {
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await page.goto('./#/catalog');
+  const heading = page.locator('.catalog-presentation h1');
+  await heading.click({ clickCount: 3 });
+  expect(await page.evaluate(() => getSelection()?.toString() ?? '')).toBe('');
+  const search = page.getByRole('searchbox');
+  await search.fill('selectable query');
+  await search.selectText();
+  expect(await search.evaluate((input: HTMLInputElement) => input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe('selectable query');
+});

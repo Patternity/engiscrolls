@@ -1,9 +1,10 @@
 import { registry, type Scroll } from './model';
 import { site } from './community-model';
+import { specDocument } from './spec-version';
 
 export const onboardingId = '249921293/engineering-scroll-authoring';
 export const onboardingDiscovery = site + 'onboarding.json';
-export const bootstrapGuide = site + 'specification/2.0.0/onboarding.md';
+export const bootstrapGuide = site + specDocument('onboarding.md');
 
 export interface Resolution {
   version: 1;

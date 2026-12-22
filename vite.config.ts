@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { writeScrollPages } from './scripts/scroll-pages';
+import { specReleases, specSourceDirectory, specVersions } from './src/spec-version';
 
 export default defineConfig({
   base: './',
@@ -9,9 +10,12 @@ export default defineConfig({
     async closeBundle() {
       cpSync('schemas', 'dist/schemas', { recursive: true });
       mkdirSync('dist/specification', { recursive: true });
-      cpSync('specification/v2', 'dist/specification/2.0.0', { recursive: true });
-      cpSync('specification/v2.1', 'dist/specification/2.1.0', { recursive: true });
-      copyFileSync('specification/README.md', 'dist/specification/1.0.0.md');
+      // Every release with documents is published under its full version, from specification/v<major>[.<minor>].
+      for (const version of specVersions.filter(item => Object.keys(specReleases[item]?.documents ?? {}).length)) {
+        cpSync(specSourceDirectory(version), 'dist/specification/' + version, { recursive: true });
+      }
+      // The original 1.0.0 release is a single document at the specification root.
+      copyFileSync('specification/README.md', `dist/specification/${specVersions[specVersions.length - 1]}.md`);
       // The 1.0.0 document links to its templates by relative path.
       for (const template of ['SCROLL.template.md', 'scroll.template.json']) {
         copyFileSync('specification/' + template, 'dist/specification/' + template);

@@ -6,7 +6,7 @@ import type { CommunitySnapshot } from './community-model';
 import { catalogSorts, defaults, download, facetValues, filterScrolls, matchScrolls, safeLink, scrollPath, type Facet, type Filters } from './catalog';
 import type { SourceInput } from './submit';
 import { mergeCertifiedCatalog, certifiedSource, fetchCertifiedCatalog, type CertifiedCard } from './certified-catalog';
-import { agentPrompt } from './resolution';
+import { agentPrompt, onboardingId } from './resolution';
 import { approvalLabel, catalogForMode } from './agent-catalog';
 import { initialCategories, registry, type Catalog, type Entry, type Scroll, type ScrollRevision } from './model';
 import spec from '../specification/README.md?raw';
@@ -21,7 +21,7 @@ import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import { useCatalogHero } from './useCatalogHero';
 import './style.css';
-import { currentSpecVersion } from './spec-version';
+import { currentSpecVersion, specReleases, specVersions } from './spec-version';
 
 const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
@@ -328,7 +328,7 @@ function Submit() {
   }
   const json = entry ? JSON.stringify(entry, null, 2) + '\n' : '';
   return <>
-    <PageHeading label="Contribute" description={<p className="lead">Use <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>EngiScroll Onboarding</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>}>Submit an EngiScroll</PageHeading>
+    <PageHeading label="Contribute" description={<p className="lead">Use <a href={base + scrollPath(onboardingId)}>EngiScroll Onboarding</a> with your preferred compatible agent. Prepare an entry for the signed result here.</p>}>Submit an EngiScroll</PageHeading>
     <div className="submit-layout submission">
       <form className="panel form submission-form" onSubmit={submit} aria-labelledby="source-heading" aria-busy={busy}>
         <h2 id="source-heading">Source revision</h2>
@@ -368,21 +368,19 @@ function Submit() {
 function Specification() {
   return <>
     <PageHeading label="Format documentation">EngiScroll Specification</PageHeading>
-    <div className="panel"><h2>Version 2.1.0</h2>
-      <p>Declares package audience and authorship while preserving the 2.0.0 package format.</p>
-      <div className="actions"><a href={base + 'specification/2.1.0/README.md'}>Read version 2.1.0</a>
-      <a href={base + 'schemas/manifest/2.1.0/schema.json'}>Manifest schema</a>
-      <a href={base + 'specification/2.1.0/community-trust.md'}>Agent Only community policy</a></div>
-    </div>
-    <div className="panel"><h2>Version 2.0.0</h2>
-      <p>Portable source-only packages, Agent Skills and immutable distribution.</p>
-      <div className="actions"><a href={base + 'specification/2.0.0/README.md'}>Read version 2.0.0</a>
-      <a href={base + 'schemas/manifest/2.0.0/schema.json'}>Manifest schema</a>
-      <a href={base + scrollPath('249921293/engineering-scroll-authoring')}>Open EngiScroll Onboarding</a></div>
-      <details><summary>Read the specification</summary><Document>{packageSpec.replace(/^# .*\n+/, '')}</Document></details>
-    </div>
+    {specVersions.filter(version => 'README.md' in (specReleases[version]?.documents ?? {})).map(version => {
+      const release = specReleases[version];
+      return <div className="panel" key={version}><h2>Version {version}</h2>
+        <p>{release.summary}</p>
+        <div className="actions"><a href={base + `specification/${version}/README.md`}>Read version {version}</a>
+        <a href={base + `schemas/manifest/${version}/schema.json`}>Manifest schema</a>
+        {Object.entries(release.documents).filter(([, label]) => label).map(([file, label]) => <a key={file} href={base + `specification/${version}/${file}`}>{label}</a>)}
+        {release.embedded && <a href={base + scrollPath(onboardingId)}>Open EngiScroll Onboarding</a>}</div>
+        {release.embedded && <details><summary>Read the specification</summary><Document>{packageSpec.replace(/^# .*\n+/, '')}</Document></details>}
+      </div>;
+    })}
     <div className="panel">
-      <h2>Version 1.0.0</h2>
+      <h2>Version {specVersions[specVersions.length - 1]}</h2>
       <div className="actions"><Copy label="Copy Markdown template" value={scrollTemplate}/><button className="button" onClick={() => download('SCROLL.md', scrollTemplate)}>Download Markdown template</button>
         <button className="button" onClick={() => download('scroll.json', metadataTemplate, 'application/json')}>Download metadata template</button>
         <button className="button" onClick={() => download('scroll-metadata.schema.json', metadataSchema, 'application/schema+json')}>Download metadata schema</button></div>
