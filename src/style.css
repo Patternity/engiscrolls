@@ -444,15 +444,20 @@ body { overflow-x: clip }
     display: grid;
     grid-template-rows: 1fr;
     overflow: clip;
-    transition: grid-template-rows 220ms ease, margin-top 220ms ease;
+    transition: grid-template-rows 220ms ease, margin-top 220ms ease, padding-bottom 220ms ease;
   }
   .catalog-presentation > *, .catalog-toolbar > * { min-height: 0 }
-  .catalog-toolbar { margin-top: 1rem }
+  /* The heading's 1.02 line box is shorter than its descenders and this pane
+     clips for the collapse animation. Its bottom padding keeps descenders
+     inside the clip box; the toolbar margin absorbs it so nothing moves. */
+  .catalog-presentation { padding-bottom: calc(clamp(2.5rem, 5.1vw, 4.5rem) * .1) }
+  .catalog-toolbar { margin-top: calc(1rem - clamp(2.5rem, 5.1vw, 4.5rem) * .1) }
+  .catalog-intro[data-compact="true"] .catalog-presentation { padding-bottom: 0 }
   .catalog-intro .catalog-search { margin-top: 0 }
-  .catalog-intro[data-compact="true"] { padding-bottom: .25rem }
+  .catalog-intro[data-compact="true"] { padding-bottom: 16px }
   .catalog-intro[data-compact="true"] .catalog-presentation,
   .catalog-intro[data-hidden="true"] .catalog-toolbar { grid-template-rows: 0fr; visibility: hidden }
-  .catalog-intro[data-compact="true"] .catalog-toolbar { margin-top: .25rem }
+  .catalog-intro[data-compact="true"] .catalog-toolbar { margin-top: 16px }
   .catalog-intro[data-hidden="true"] { padding-bottom: 0 }
   .catalog-intro[data-hidden="true"] .catalog-toolbar { margin-top: 0 }
   .catalog-intro[data-compact="true"] .catalog-search { align-items: center }
