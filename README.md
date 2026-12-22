@@ -1,30 +1,37 @@
 # EngiScrolls
 
-A curated registry of reusable engineering knowledge for AI agents. A project of [Patternity](https://github.com/Patternity).
+Reusable engineering knowledge for AI agents, certified automatically and published in its authors' own GitHub repositories. A project of [Patternity](https://github.com/Patternity).
 
-[Public catalog](https://patternity.github.io/engiscrolls/) · [EngiScroll Specification](specification/README.md) · [Contributing](CONTRIBUTING.md)
+[Catalog](https://patternity.github.io/engiscrolls/) · [Specification](specification/v2.1/README.md) · [Architecture](docs/v31/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
-Authors maintain standalone Markdown and JSON in their own repositories. EngiScrolls reviews independent registry records that pin a repository identity and a full signed commit SHA. GitHub Actions validates approved revisions and packages a static React site for GitHub Pages.
+An EngiScroll is a source-only package: a standard Agent Skill, a methodology, requirements and a human-readable README (see [EngiScroll 2.0.0](specification/v2/README.md) and [2.1.0](specification/v2.1/README.md)).
 
-Choose a scroll, review its scope and limitations, then use **Copy for Agent** or download the verified package into your agent environment. Supply your own inputs and authorize operations separately.
+## Publish
 
-With Node.js 20.19 or newer, run `npm ci --ignore-scripts`, `npm run catalog`, and `npm run dev`. Run `npm test` and `npm run build` before proposing platform changes. `npm run test:browser` runs the Chromium suite against the built site; set `ENGISCROLLS_EXPECT_AUTHORING=1` after a networked `npm run catalog` to include the checks that need the real approved packages. Network-backed validation uses `GITHUB_TOKEN` when available. The trust and publication pipeline is described in the [registry operations guide](docs/OPERATIONS.md).
+1. Sign a commit (`git commit -S`) with an OpenPGP key registered on your GitHub account.
+2. Add the `engiscroll` topic to the repository.
+3. Open **Submit** on the site and post the command it shows in the certification intake Issue.
 
-The platform, specification and templates are MIT-licensed. Authors retain ownership and choose licenses that permit the registry to display and distribute approved content. See [governance](GOVERNANCE.md) and [security](SECURITY.md).
+The first time, install the [EngiScrolls Certification GitHub App](https://github.com/apps/engiscrolls-certification) for the repository. Automated CI checks the request and the App opens one pull request with `ENGISCROLL.cert.json`. Merge it and the scroll appears in the catalog. No maintainer approves publication and there is no central registry. See the [policy](docs/v31/POLICY.md) and [EngiScroll Onboarding](https://patternity.github.io/engiscrolls/#/s/1496461643).
 
-## Complete packages
+Validate a package locally with `npm run package:validate -- /path/to/scroll`.
 
-[EngiScroll 2.0.0](specification/v2/README.md) defines a portable source-only package with a standard Agent Skill and a human-readable README. EngiScrolls validates and distributes approved revisions. Agents do the engineering and authoring with [EngiScroll Onboarding](https://github.com/Patternity/engineering-scroll-authoring). The [1.0.0 specification](specification/README.md) remains available.
+## Use
 
-Validate a local package with `npm run package:validate -- /path/to/scroll` from a reviewed EngiScrolls checkout after installing its locked dependencies. To consume a published scroll, verify the ZIP and inventory, review the requirements and give the package's SKILL.md to your agent in your own authorized workspace.
+Pick a scroll in the catalog and select **Copy for Agent**. The copied text pins the certified revision and its certificate. An agent verifies both, downloads the source once and installs it after checking every file against the signed inventory:
 
-## Community
+```sh
+npx tsx scripts/v31/cli.ts consume REPOSITORY_ID PACKAGE_ROOT CERTIFICATE_COMMIT CERTIFICATE_SHA256
+```
 
-[Community Projects](https://patternity.github.io/engiscrolls/#/community) discovers GitHub repositories with the `engiscrolls` topic. See the [community and agent operations guide](specification/v2/community.md) for EngiScroll Feedback, local account-bound permissions and Built with EngiScrolls attribution. The site has no separate accounts.
+Automated Validation checks the signed source, files, schemas, limits and policy. No person reviews it, and it does not establish correctness, safety or authorship. Review the requirements and authorize operations separately.
 
-## Agent Only discovery
+## Develop
 
-The public [Agent Only index](https://patternity.github.io/engiscrolls/agent-only.json)
-lists approved revisions and links directly to the integrity-bound package metadata.
-See [EngiScroll Specification 2.1.0](https://patternity.github.io/engiscrolls/specification/2.1.0/README.md)
-and the [community trust policy](https://patternity.github.io/engiscrolls/specification/2.1.0/community-trust.md).
+With Node.js 20.19 or newer:
+1. Run `npm ci --ignore-scripts`, then `npm run dev`.
+2. Before proposing a change, run `npm test`, `npm run build` and `npm run test:browser`.
+
+The site reads GitHub and the signed trust snapshot in the browser; it keeps no catalog. Operations are described in [docs/v31/OPERATIONS.md](docs/v31/OPERATIONS.md).
+
+The platform, specification and templates are MIT-licensed. Each scroll declares its own license. See [governance](GOVERNANCE.md) and [security](SECURITY.md).

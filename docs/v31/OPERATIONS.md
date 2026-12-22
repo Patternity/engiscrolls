@@ -1,8 +1,20 @@
 # EngiScrolls 3.1 operations
 
-None of the steps below has been performed. Each external step needs the
-owner's explicit authorization for that step. Never paste a key, passphrase
+Production runs EngiScrolls 3.1 only. The one-time setup below was completed on
+2026-12-22 and is kept as the reference for rebuilding or rotating it. Every
+external change needs the owner's authorization. Never paste a key, passphrase
 or token into chat, an issue or a log.
+
+Current values:
+
+| Item | Value |
+| --- | --- |
+| GitHub App | `engiscrolls-certification`, ID 6345938, owned by Patternity |
+| Intake Issue | Patternity/engiscrolls#60 |
+| Automated issuer | `247ABDA8741B06DC8DC5EC1796E496A7FA6F11D5` (key only in Actions secrets) |
+| Snapshot key | `5177B5F358D8C5E7C5079EDBBB3F522718CDCF12` |
+| Root | `2EB6A343748CC356C8856EBE1847048ADE948513` (offline) |
+| Delegation | Until 2028-01-26 |
 
 ## Owner actions
 
@@ -29,7 +41,7 @@ or token into chat, an issue or a log.
 
    ```sh
    npx tsx scripts/v31/cli.ts prepare-delegation v31-content.json 5177B5F358D8C5E7C5079EDBBB3F522718CDCF12 snapshot.pub.asc 400 > delegation.json
-   npx tsx scripts/v3/cli.ts sign-trust-delegation delegation.json 2EB6A343748CC356C8856EBE1847048ADE948513 > v31-delegation.json
+   GNUPGHOME=<root keyring> npx tsx scripts/v31/cli.ts sign-delegation delegation.json 2EB6A343748CC356C8856EBE1847048ADE948513 > v31-delegation.json
    ```
 
    The root unlocks once for this signature only.
@@ -58,9 +70,10 @@ or token into chat, an issue or a log.
      `ENGISCROLLS_V31_ISSUER_FINGERPRINT`, and last
      `ENGISCROLLS_V31_INTAKE=enabled`.
    - Set Actions log retention to the minimum the organization allows.
-7. **Site.** Build with `VITE_ENGISCROLLS_MODE=v31`,
-   `VITE_ENGISCROLLS_INTAKE_ISSUE=<issue URL>` and
-   `VITE_ENGISCROLLS_APP_SLUG=<app slug>` (switch only after the pilot).
+7. **Site.** `Publish EngiScrolls` builds and deploys on every push to main.
+   The intake Issue number and the App slug have defaults in
+   `src/v31/site.ts`; `VITE_ENGISCROLLS_INTAKE_ISSUE` and
+   `VITE_ENGISCROLLS_APP_SLUG` override them.
 
 ### Rotation
 
@@ -90,45 +103,22 @@ Moderators act only on reports.
   remove the key from `v31-content.json` and re-delegate (root). Revoke the
   certificates issued during the exposure by certificate ID.
 
-## Migration
+## Migration and pilot (completed)
 
-`npx tsx scripts/v31/migration-dry-run.ts` (read-only) runs the 3.1 decision
-on every legacy revision and compares the signed inventory with the legacy
-one. Result: all 10 revisions pass and all current inventories match. See
-RESULTS.md.
-
-Migration needs no platform write per scroll. Each owner requests the
-current revision once, and the App opens the pull request.
-
-- For the first-party sources, the owner posts five `/certify` comments as
-  repository owner or admin. The existing signed commits are used, so no
-  personal key is needed.
-- Superseded revisions stay in the frozen legacy archive and are not
-  re-certified.
-- Onboarding 2.3.0 is certified like any other scroll once its signed commit
-  is on main.
-
-## Pilot
-
-1. Complete the one-time setup with intake enabled but the site still
-   legacy.
-2. Two external test authors, without Patternity rights, create one general
-   and one agent-only scroll and run Submit → comment → PR → merge.
-3. Measure each step. Run Copy for Agent and consume from a clean
-   `ENGISCROLLS_HOME` without a token.
-4. Exercise reject, revoke and suspend on test certificates.
-5. Confirm that the intake Issue is empty after cleanup.
-
-Acceptance: no maintainer action, at most one PR per request, no
-platform-side record left.
+- **Pilot.** Two pilot scrolls on real GitHub went through the first version,
+  an update, a suspension, the lifting of a suspension and a revocation. No
+  maintainer acted. The pilot repositories were deleted afterwards.
+- **Migration.** The five scrolls of the retired registry were certified from
+  their existing signed commits on 2026-12-22. The superseded revisions were
+  not migrated.
+- **Retired addresses.** `#/scroll/<owner>/<id>` and the static
+  `scroll/<owner>/<id>/` pages of those five scrolls forward to their 3.1 pages
+  (`src/legacy-addresses.ts`).
 
 ## Rollback
 
-Disabling 3.1 is instant and loses nothing:
-
-1. Unset `ENGISCROLLS_V31_INTAKE`.
-2. Rebuild the site without `VITE_ENGISCROLLS_MODE`.
-
-Certificates already merged stay valid in authors' repositories. The legacy
-registry and 3.0 data were never modified. To withdraw trust in everything 3.1
-issued, remove the automated key from `v31-content.json` and re-delegate.
+- **Stop new certificates.** Unset `ENGISCROLLS_V31_INTAKE`. Certificates
+  already merged stay valid in authors' repositories.
+- **Withdraw trust in everything issued.** Remove the automated key from
+  `v31-content.json` and re-delegate with the root.
+- **Site regression.** Revert the offending commit on main; Pages redeploys.

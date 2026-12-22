@@ -8,7 +8,7 @@ import {
 const buildEnv = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 export const site31 = {
   root: rootConfig as TrustRoot,
-  intakeIssueUrl: `https://github.com/Patternity/engiscrolls/issues/${buildEnv.VITE_ENGISCROLLS_INTAKE_ISSUE ?? 'INTAKE'}`,
+  intakeIssueUrl: `https://github.com/Patternity/engiscrolls/issues/${buildEnv.VITE_ENGISCROLLS_INTAKE_ISSUE ?? '60'}`,
   appInstallUrl: `https://github.com/apps/${buildEnv.VITE_ENGISCROLLS_APP_SLUG ?? 'engiscrolls-certification'}/installations/new`,
   topic: 'engiscroll',
   pageSize: 24,
@@ -63,12 +63,41 @@ export function loadTrust(signal?: AbortSignal) {
   return trustCache;
 }
 
-export interface Card {
-  repositoryId: number; ownerId: number; fullName: string; packageRoot: string; stars: number; defaultBranch: string;
-  verified: VerifiedCertificate; certificateText: string;
+/** Catalog metadata of a verified card: the signed manifest, plus platforms from its hash-checked requirements. */
+export interface CardMeta {
+  id: string; title: string; summary: string; version: string; type: string; categories: string[]; tags: string[]; platforms: string[];
+  difficulty?: string; audience: 'general' | 'agent-only'; authorship: string; authors: string[]; license: string;
+  ownerLogin: string; createdAt?: string; issuedAt: string;
 }
 
-interface RepoItem { id: number; full_name: string; owner: { id: number; login: string }; stargazers_count: number; default_branch: string; private: boolean }
+export interface Card {
+  repositoryId: number; ownerId: number; fullName: string; packageRoot: string; stars: number; defaultBranch: string;
+  verified: VerifiedCertificate; certificateText: string; meta: CardMeta; requirements?: Record<string, unknown>;
+}
+
+export interface RepoItem { id: number; full_name: string; owner: { id: number; login: string }; stargazers_count: number; default_branch: string; private: boolean; created_at?: string }
+
+const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').map(item => item.slice(0, 80)).slice(0, 32) : [];
+
+/** Builds a card from a verified certificate; requirements are optional and only refine the platform facet. */
+async function cardFrom(item: RepoItem, packageRoot: string, verified: VerifiedCertificate, certificateText: string, signal?: AbortSignal): Promise<Card> {
+  const manifest = verified.manifest;
+  const draft: Card = { repositoryId: item.id, ownerId: item.owner.id, fullName: item.full_name, packageRoot, stars: item.stargazers_count,
+    defaultBranch: item.default_branch, verified, certificateText, meta: {
+      id: verified.payload.scrollId, title: verified.card.title, summary: verified.card.summary, version: verified.payload.release,
+      type: verified.card.type, categories: verified.card.categories, tags: verified.card.tags, platforms: [],
+      difficulty: typeof manifest.difficulty === 'string' ? manifest.difficulty.slice(0, 40) : undefined,
+      audience: verified.payload.audience, authorship: verified.payload.authorship, authors: strings(manifest.authors),
+      license: verified.card.license, ownerLogin: item.owner.login, createdAt: item.created_at, issuedAt: verified.payload.issuedAt } };
+  try {
+    const requirements = JSON.parse(await certifiedText(draft, 'requirements.json', signal)) as Record<string, unknown>;
+    draft.requirements = requirements;
+    draft.meta.platforms = strings(requirements.operatingSystems);
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  return draft;
+}
 
 /** One GitHub Search request; candidates are only candidates until their certificate verifies. */
 export async function searchPage(query: string, page: number, signal?: AbortSignal) {
@@ -85,8 +114,7 @@ export async function verifyCandidate(item: RepoItem, trust: TrustSnapshot2, sig
     const certificateText = await text(`https://raw.githubusercontent.com/${item.full_name}/HEAD/${certificatePath('.')}`, signal);
     const verified = await verifyCertificate(certificateText, { id: item.id, ownerId: item.owner.id }, trust, '.', 'display');
     if (verified.restrictions.length) return { failed: 'restricted', fullName: item.full_name };
-    return { repositoryId: item.id, ownerId: item.owner.id, fullName: item.full_name, packageRoot: '.', stars: item.stargazers_count,
-      defaultBranch: item.default_branch, verified, certificateText };
+    return await cardFrom(item, '.', verified, certificateText, signal);
   } catch (error) {
     if (signal?.aborted) throw error;
     return { failed: error instanceof SiteFailure ? error.kind : 'invalid', fullName: item.full_name };
@@ -112,8 +140,7 @@ export async function resolveLocator(locator: { repositoryId: number; packageRoo
   const ref = locator.certificateCommit ?? 'HEAD';
   const certificateText = await text(`https://raw.githubusercontent.com/${repo.full_name}/${ref}/${certificatePath(locator.packageRoot)}`, signal);
   const verified = await verifyCertificate(certificateText, { id: repo.id, ownerId: repo.owner.id }, trust, locator.packageRoot, 'display');
-  return { repositoryId: repo.id, ownerId: repo.owner.id, fullName: repo.full_name, packageRoot: locator.packageRoot, stars: repo.stargazers_count,
-    defaultBranch: repo.default_branch, verified, certificateText };
+  return cardFrom(repo, locator.packageRoot, verified, certificateText, signal);
 }
 
 /** Pins the commit B that currently holds this exact certificate, then builds the agent text. */
@@ -125,15 +152,41 @@ export async function copyForAgent(card: Card, signal?: AbortSignal) {
     certificateSha256: await sha256(pinned), payload: card.verified.payload });
 }
 
-/** README of the certified revision A, accepted only if it matches the signed inventory. */
-export async function certifiedReadme(card: Card, signal?: AbortSignal) {
-  const item = card.verified.inventory.find(file => file.path === 'README.md');
-  if (!item) throw new SiteFailure('not-found', 'No README in the package');
-  const prefix = card.packageRoot === '.' ? '' : card.packageRoot + '/';
-  const body = await text(`https://raw.githubusercontent.com/${card.fullName}/${card.verified.payload.revision}/${prefix}README.md`, signal, item.size + 1);
-  if (await sha256(body) !== item.sha256) throw new SiteFailure('invalid', 'README differs from the certified revision');
+const certifiedUrl = (card: Card, path: string) =>
+  `https://raw.githubusercontent.com/${card.fullName}/${card.verified.payload.revision}/${card.packageRoot === '.' ? '' : card.packageRoot + '/'}${path}`;
+
+function inventoryItem(card: Card, path: string) {
+  const item = card.verified.inventory.find(file => file.path === path);
+  if (!item) throw new SiteFailure('not-found', `${path} is not in the certified package`);
+  return item;
+}
+
+/** A text file of the certified revision A, accepted only if its bytes match the signed inventory. */
+export async function certifiedText(card: Card, path: string, signal?: AbortSignal) {
+  const item = inventoryItem(card, path);
+  const body = await text(certifiedUrl(card, path), signal, item.size + 1);
+  if (await sha256(body) !== item.sha256) throw new SiteFailure('invalid', `${path} differs from the certified revision`);
   return body;
 }
+
+/** A binary file (such as an image) of revision A as an object URL, after the same inventory check. */
+export async function certifiedObjectUrl(card: Card, path: string, signal?: AbortSignal) {
+  const item = inventoryItem(card, path);
+  const bytes = new Uint8Array(await (await get(certifiedUrl(card, path), signal, '*/*')).arrayBuffer());
+  if (bytes.length !== item.size || await sha256(bytes) !== item.sha256) throw new SiteFailure('invalid', `${path} differs from the certified revision`);
+  return URL.createObjectURL(new Blob([bytes]));
+}
+
+/** README of the certified revision A, accepted only if it matches the signed inventory. */
+export const certifiedReadme = (card: Card, signal?: AbortSignal) => certifiedText(card, 'README.md', signal);
+
+/** Source links of the certified revision A on GitHub. */
+export const sourceLinks = (card: Card) => {
+  const tree = `https://github.com/${card.fullName}/tree/${card.verified.payload.revision}/${card.packageRoot === '.' ? '' : card.packageRoot}`;
+  return { tree, blob: (path: string) => `https://github.com/${card.fullName}/blob/${card.verified.payload.revision}/${card.packageRoot === '.' ? '' : card.packageRoot + '/'}${path}`,
+    commit: `https://github.com/${card.fullName}/commit/${card.verified.payload.revision}`,
+    archive: `https://codeload.github.com/${card.fullName}/zip/${card.verified.payload.revision}` };
+};
 
 export interface Submission {
   fullName: string; repositoryId: number; ownerId: number; defaultBranch: string; revision: string; packageRoot: string;

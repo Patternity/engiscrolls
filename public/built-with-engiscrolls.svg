@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="172" height="22" viewBox="0 0 172 22" role="img" aria-label="Built with EngiScrolls">
-  <title>Built with EngiScrolls</title>
-  <rect width="172" height="22" rx="3" fill="#222722"/>
-  <rect x="74" width="98" height="22" rx="3" fill="#e1c37a"/>
-  <g font-family="system-ui,sans-serif" font-size="12" text-anchor="middle">
-    <text x="37" y="15" fill="#fff">Built with</text>
-    <text x="123" y="15" fill="#262622">EngiScrolls</text>
-  </g>
-</svg>

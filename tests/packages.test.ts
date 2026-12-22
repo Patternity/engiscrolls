@@ -5,17 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { unzipSync } from 'fflate';
 import Ajv2020 from 'ajv/dist/2020';
-import legacyManifest from '../schemas/manifest/1.0.0/schema.json';
-import legacyRegistry from '../schemas/registry/1/schema.json';
 import executionSchema from '../schemas/execution/1.0.0/schema.json';
 import { createHash } from 'node:crypto';
-import { archivePackage } from '../scripts/distribute';
-import { classifyApproval, pr13Attestation, pr13Recovery, type Comment, type MergedContribution } from '../scripts/approval';
-import { canSelfPublish, parseEntry } from '../scripts/policy';
 import { limits, readLocalPackage, readPackage, sha256, validatePackage, verifySvg } from '../scripts/validate-package';
 import { localReference, schemaBase } from '../src/package-model';
 import { blobId } from '../scripts/github';
-import { entry, metadata, revision } from './fixtures';
+import { revision } from './fixtures';
 
 const manifest = { $schema: schemaBase + 'manifest/2.0.0/schema.json', schemaVersion: '2.0.0',
   id: 'demo', title: 'Demonstration', version: '1.0.0', description: 'Validate test configuration',
@@ -32,18 +27,12 @@ function fixture(extra: Record<string, string | Buffer> = {}) {
     LICENSE: 'MIT text fixture', ...extra };
   return new Map(Object.entries(values).map(([path, value]) => [path, Buffer.from(value)]));
 }
-test('exact manifest version and strict package and registry schemas', () => {
+test('exact manifest version and strict package schemas', () => {
   assert.equal(validatePackage(fixture(), 'demo').manifest.schemaVersion, '2.0.0');
   assert.throws(() => validatePackage(fixture(), 'different'), /identifier/);
   for (const change of [{ schemaVersion: '3.0.0' }, { $schema: 'https://other.invalid/schema' },
     { extra: 'unexpected' }, { entrypoints: {} }, { cover: '../cover.svg' }, { title: '' }]) {
     assert.throws(() => validatePackage(fixture({ 'scroll.json': JSON.stringify({ ...manifest, ...change }) })), /manifest/);
-  }
-  const registry = { ...entry, schemaVersion: 2, source: { repository: entry.source.repository,
-    revision, repositoryId: entry.source.repositoryId, packageRoot: 'packages/demo' } };
-  assert.deepEqual(parseEntry('manifest/123/demo.json', JSON.stringify(registry)), registry);
-  for (const packageRoot of ['a/../demo', '/demo', 'a//b', 'CON']) {
-    assert.throws(() => parseEntry('manifest/123/demo.json', JSON.stringify({ ...registry, source: { ...registry.source, packageRoot } })));
   }
 });
 
@@ -119,47 +108,9 @@ test('local source validation rejects symlinks and remote rejects gitlinks', asy
   } finally { globalThis.fetch = fetcher; }
 });
 
-test('distribution exact bytes, file order, inventory and archive hash are deterministic', () => {
-  const original = fixture({ 'src/demo.js': 'export const example = 1;\r\n' });
-  const result = validatePackage(original);
-  const reordered = validatePackage(new Map([...original].reverse()));
-  assert.deepEqual(result.inventory, reordered.inventory);
-  const archive = archivePackage(result);
-  assert.equal(sha256(archive), sha256(archivePackage(reordered)));
-  const extracted = unzipSync(archive);
-  assert.equal(Object.keys(extracted).length, original.size);
-  for (const item of result.inventory) {
-    assert.deepEqual(Buffer.from(extracted[item.path]), original.get(item.path));
-    assert.equal(sha256(extracted[item.path]), item.sha256);
-  }
-});
-
-test('role-specific approval is exact-head, prior to merge and attributable', () => {
-  const maintainer = { id: 49353940, login: 'maintainer', type: 'User' };
-  const outsider = { id: 123, login: 'external', type: 'User' };
-  const dates = { created_at: '2026-01-01', updated_at: '2026-01-01' };
-  const merge = '2026-01-03';
-  const self = { id: 1, user: maintainer, body: `EngiScrolls maintainer self-approval: ${revision}`, ...dates };
-  const review = { user: maintainer, state: 'APPROVED', commit_id: revision, submitted_at: '2026-01-02' };
-  assert.equal(classifyApproval(123, maintainer.id, revision, merge, [review], []), 'independent');
-  assert.equal(classifyApproval(maintainer.id, maintainer.id, revision, merge, [], [self]), 'maintainer-self');
-  assert.throws(() => classifyApproval(123, maintainer.id, revision, merge, [], [self]));
-  assert.throws(() => classifyApproval(123, 123, revision, merge, [], [{ ...self, user: outsider }]));
-  assert.throws(() => classifyApproval(maintainer.id, maintainer.id, 'b'.repeat(40), merge, [], [self]));
-  assert.throws(() => classifyApproval(maintainer.id, maintainer.id, revision, merge, [], [{ ...self, updated_at: merge }]));
-  assert.throws(() => classifyApproval(123, maintainer.id, revision, merge,
-    [review, { ...review, state: 'CHANGES_REQUESTED', submitted_at: merge }], []));
-});
-
-test('frozen legacy contracts, requirements and optional execution have valid and invalid examples', () => {
+test('requirements and optional execution contracts have valid and invalid examples', () => {
   const ajv = new Ajv2020();
-  const validLegacy = ajv.compile(legacyManifest);
-  const registryV1 = ajv.compile(legacyRegistry);
   const execution = ajv.compile(executionSchema);
-  assert(validLegacy(metadata));
-  assert(!validLegacy({ ...metadata, specVersion: '2.0.0' }));
-  assert(registryV1(entry));
-  assert(!registryV1({ ...entry, schemaVersion: 2 }));
   const record = { $schema: schemaBase + 'execution/1.0.0/schema.json', schemaVersion: '1.0.0',
     scrollId: 'demo', scrollVersion: '1.0.0', revision, packageSha256: 'a'.repeat(64),
     status: 'in-progress', remaining: ['Verify the output'], updatedAt: '2026-01-02T03:04:05Z' };
@@ -177,52 +128,6 @@ test('frozen legacy contracts, requirements and optional execution have valid an
   })), /network scope/);
 });
 
-test('maintainers can publish only personal or first-party namespaces with self-approval', () => {
-  const personal = 'manifest/49353940/personal-scroll.json';
-  const firstParty = 'manifest/249921293/first-party.json';
-  const unrelated = 'manifest/123/unrelated.json';
-  assert(canSelfPublish(49353940, []));
-  assert(canSelfPublish(49353940, [personal, firstParty]));
-  assert(!canSelfPublish(49353940, [unrelated]));
-  assert(!canSelfPublish(49353940, [personal, unrelated]));
-  assert(!canSelfPublish(49353940, [personal + '/extra']));
-  assert(!canSelfPublish(123, [unrelated]));
-});
-
-test('PR 13 requires the exact unedited post-merge recovery attestation', () => {
-  const recovery = pr13Recovery;
-  const maintainer = { id: recovery.maintainer, login: 'LexxXell', type: 'User' };
-  const packageEntry = { schemaVersion: 2 as const, id: recovery.registryId,
-    owner: { githubId: maintainer.id, login: maintainer.login },
-    source: { repository: 'https://github.com/LexxXell/linecore-led-games-scroll',
-      repositoryId: recovery.repositoryId, revision: recovery.source, packageRoot: '.' } };
-  const contribution: MergedContribution = { number: 13, base: recovery.base, merge: recovery.merge,
-    paths: [recovery.path], entries: [packageEntry] };
-  const comment: Comment = { id: recovery.comment, user: maintainer, body: pr13Attestation,
-    created_at: recovery.approvedAt, updated_at: recovery.approvedAt };
-  const approve = (candidate: MergedContribution, comments: Comment[], head: string = recovery.head,
-    merger: number = maintainer.id) =>
-    classifyApproval(maintainer.id, merger, head, recovery.mergedAt, [], comments, candidate);
-
-  assert.equal(approve(contribution, [comment]), 'maintainer-self');
-  assert.throws(() => approve(contribution, []), /approval/);
-  assert.throws(() => approve(contribution, [comment], 'b'.repeat(40)), /approval/);
-  assert.throws(() => approve(contribution, [comment], recovery.head, 123), /approval/);
-  for (const other of [
-    { ...contribution, number: 14 },
-    { ...contribution, base: 'c'.repeat(40) },
-    { ...contribution, merge: 'd'.repeat(40) },
-    { ...contribution, paths: [recovery.path, 'manifest/49353940/another.json'] },
-    { ...contribution, entries: [{ ...packageEntry, source: { ...packageEntry.source, revision } }] },
-  ]) assert.throws(() => approve(other, [comment]), /approval/);
-  for (const invalid of [
-    { ...comment, id: comment.id + 1 },
-    { ...comment, body: 'EngiScrolls maintainer self-approval: ' + recovery.head },
-    { ...comment, user: { ...maintainer, id: 123 } },
-    { ...comment, updated_at: '2026-12-14T19:21:00Z' },
-  ]) assert.throws(() => approve(contribution, [invalid]), /approval/);
-});
-
 test('the public schema index lists every published schema version', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
   const index: Record<string, (string | number)[]> = JSON.parse(await readFile('schemas/index.json', 'utf8'));
@@ -233,31 +138,3 @@ test('the public schema index lists every published schema version', async () =>
   }
 });
 
-test('the submission assistant ignores hidden legacy paths for packages and rejects unsafe roots offline', async () => {
-  const { makeEntry } = await import('../src/submit');
-  const input = { repository: 'https://github.com/example/demo', revision, packageRoot: '.', slug: 'demo',
-    metadataPath: 'edited.txt', contentPath: 'edited.txt' };
-  const realFetch = globalThis.fetch;
-  let requests = 0;
-  globalThis.fetch = async () => {
-    requests++;
-    return Response.json({ id: 456, full_name: 'example/demo', private: false, owner: { id: 123, login: 'example' } });
-  };
-  try {
-    const result = await makeEntry(input);
-    assert.equal(result.schemaVersion, 2);
-    assert.equal(result.id, '123/demo');
-    await assert.rejects(makeEntry({ ...input, packageRoot: '' }), /JSON metadata path/);
-    await assert.rejects(makeEntry({ ...input, packageRoot: '../outside' }), /package root/);
-    assert.equal(requests, 1);
-  } finally {
-    globalThis.fetch = realFetch;
-  }
-});
-
-test('every moderation path has one distinct public label', async () => {
-  const { approvalLabel } = await import('../src/agent-catalog');
-  const labels = (['independent', 'maintainer-self', 'agent-policy'] as const).map(kind => approvalLabel(kind));
-  assert.deepEqual(labels, ['Independent maintainer approval', 'Maintainer self-approval', 'Automated Validation']);
-  assert.equal(approvalLabel(undefined), 'Unclassified moderation');
-});

@@ -20,9 +20,7 @@ export const specReleases: Record<string, SpecRelease> = {
   '2.1.0': { summary: 'Declares package audience and authorship while preserving the 2.0.0 package format.',
     documents: { 'README.md': null, 'community-trust.md': 'Agent Only community policy' }, markdown: rich },
   '2.0.0': { summary: 'Portable source-only packages, Agent Skills and immutable distribution.',
-    documents: { 'README.md': null, 'community.md': null, 'onboarding.md': null }, markdown: rich, embedded: true },
-  '1.0.0': { summary: 'Single Markdown scroll with JSON metadata.', documents: {},
-    markdown: { tables: false, syntaxHighlighting: false, localImages: false } },
+    documents: { 'README.md': null, 'onboarding.md': 'Load EngiScroll Onboarding' }, markdown: rich, embedded: true },
 };
 
 const parts = (version: string) => version.split('.').map(Number);

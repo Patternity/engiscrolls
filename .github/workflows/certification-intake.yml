@@ -6,7 +6,7 @@ on:
   issue_comment:
     types: [created]
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions: {}
 env:

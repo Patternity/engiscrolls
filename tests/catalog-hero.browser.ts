@@ -1,12 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { scroll } from './fixtures';
+import { githubFixture, manyScrolls, serveGitHub, type GitHubFixture } from './v31/browser-fixture';
+
+// Signed once per worker: a long result list and an empty catalog.
+let many: Promise<GitHubFixture> | undefined;
+let none: Promise<GitHubFixture> | undefined;
+const longCatalog = () => many ??= githubFixture(manyScrolls(12));
+const emptyCatalog = () => none ??= githubFixture([]);
 
 test('results intent changes hero state independently of filters, focus and geometry', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const items = Array.from({ length: 12 }, (_, i) => ({ ...scroll, entry: { ...scroll.entry, id: `123/item-${i}` } }));
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: items } }));
+  await serveGitHub(page, await longCatalog());
   await page.goto('./#/catalog');
+  await expect(page.locator('.catalog-content .result')).toHaveCount(12);
   const hero = page.locator('.catalog-intro');
   const pane = page.getByRole('region', { name: 'Catalog results' });
   const sidebar = page.getByRole('complementary', { name: 'Catalog filters' });
@@ -48,9 +54,9 @@ test('results intent changes hero state independently of filters, focus and geom
 
 test('changes of direction, sorting and viewport size preserve browsing mode', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const items = Array.from({ length: 10 }, (_, i) => ({ ...scroll, entry: { ...scroll.entry, id: `123/item-${i}` } }));
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: items } }));
+  await serveGitHub(page, await longCatalog());
   await page.goto('./#/catalog');
+  await expect(page.locator('.catalog-content .result')).toHaveCount(12);
   const results = page.locator('.catalog-content');
   const hero = page.locator('.catalog-intro');
   await results.hover();
@@ -75,7 +81,7 @@ test('changes of direction, sorting and viewport size preserve browsing mode', a
 test('two separate gestures hide and restore the toolbar before changing the full hero', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await serveGitHub(page, await emptyCatalog());
   await page.goto('./#/catalog');
   const results = page.locator('.catalog-content');
   const hero = page.locator('.catalog-intro');
@@ -124,11 +130,9 @@ test('two separate gestures hide and restore the toolbar before changing the ful
 test('upward wheel intent reveals search before reaching the top', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const items = Array.from({ length: 10 }, (_, index) => ({
-    ...scroll, entry: { ...scroll.entry, id: `123/reveal-${index}` },
-  }));
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: items } }));
+  await serveGitHub(page, await longCatalog());
   await page.goto('./#/catalog');
+  await expect(page.locator('.catalog-content .result')).toHaveCount(12);
   const results = page.locator('.catalog-content');
   await results.focus();
   await page.keyboard.press('PageDown');
@@ -147,7 +151,7 @@ test('upward wheel intent reveals search before reaching the top', async ({ page
 
 test('the expanded catalog heading keeps its descenders inside the clipped hero pane', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await serveGitHub(page, await emptyCatalog());
   for (const width of [800, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('./#/catalog');
@@ -169,7 +173,7 @@ test('the expanded catalog heading keeps its descenders inside the clipped hero 
 });
 
 test('no hero text is selectable; the catalog search field still is', async ({ page }) => {
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await serveGitHub(page, await emptyCatalog());
   for (const [route, hero] of [['./', '.hero'], ['./#/catalog', '.catalog-presentation'], ['./#/specification', '.page-heading'],
     ['./#/about', '.page-heading'], ['./#/submit', '.page-heading'], ['./#/community', '.page-heading']]) {
     await page.goto(route);
@@ -185,7 +189,7 @@ test('no hero text is selectable; the catalog search field still is', async ({ p
 });
 
 test('select all on any page never selects the site header or hero text', async ({ page }) => {
-  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [] } }));
+  await serveGitHub(page, await emptyCatalog());
   for (const route of ['./', './#/catalog', './#/specification']) {
     await page.goto(route);
     await page.locator('main').click({ position: { x: 5, y: 5 } }).catch(() => undefined);

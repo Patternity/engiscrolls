@@ -1,77 +1,70 @@
-import type { Scroll } from './model';
-import type { CommunitySnapshot } from './community-model';
+import type { Card } from './v31/site';
+import { formatLocator } from './v31/core';
 
-export const scrollPath = (id: string) => `scroll/${id}/`;
+/** Source repository of EngiScrolls itself. */
+export const registry = 'https://github.com/Patternity/engiscrolls';
+/** EngiScroll Onboarding, addressed by its repository ID. */
+export const onboardingPage = '#/s/1496461643';
+
+/** Categories offered as filters even before any scroll uses them. */
+export const initialCategories = [
+  'Software Engineering', 'Hardware Engineering', 'Networking', 'System Administration',
+  'Smart Home', 'Embedded Systems', 'Game Development', 'Game Integration',
+  'Artificial Intelligence', 'Research', 'Developer Tools', 'Security', 'Troubleshooting',
+];
+
+/** Address of a certified scroll page. */
+export const cardPath = (card: Pick<Card, 'repositoryId' | 'packageRoot'>) => '#/' + formatLocator(card.repositoryId, card.packageRoot);
 
 export type Facet = 'type' | 'platform' | 'difficulty' | 'category';
 export type Filters = Record<Facet, string[]> & { query: string; sort: string };
 export const defaults: Filters = { query: '', category: [], platform: [], difficulty: [], type: [], sort: 'popular' };
 
-export function facetValues(scroll: Scroll, facet: Facet): readonly string[] {
-  const { metadata } = scroll;
+export function facetValues(card: Card, facet: Facet): readonly string[] {
+  const { meta } = card;
   switch (facet) {
-    case 'type': return [metadata.type];
-    case 'platform': return metadata.platforms ?? [];
-    case 'difficulty': return metadata.difficulty ? [metadata.difficulty] : [];
-    case 'category': return metadata.categories;
+    case 'type': return [meta.type];
+    case 'platform': return meta.platforms;
+    case 'difficulty': return meta.difficulty ? [meta.difficulty] : [];
+    case 'category': return meta.categories;
   }
 }
 
-const searchText = new WeakMap<Scroll, string>();
+const searchText = new WeakMap<Card, string>();
 const alphabet = new Intl.Collator('en', { sensitivity: 'base' });
 export const catalogSorts = [
-  ['popular', 'Popular'], ['newest', 'Newest'], ['updated', 'Recently Updated'],
+  ['popular', 'Popular'], ['newest', 'Newest'], ['updated', 'Recently Certified'],
   ['title', 'Alphabetical (A–Z)'], ['title-desc', 'Alphabetical (Z–A)'], ['author', 'Author'],
 ] as const;
 
-export function repositoryStars(scroll: Scroll, snapshot?: CommunitySnapshot) {
-  if (scroll.certified && Number.isSafeInteger(scroll.certified.stars)) return scroll.certified.stars;
-  const repository = snapshot?.repos[scroll.entry.source.repositoryId];
-  const count = repository?.stars;
-  return repository?.id === scroll.entry.source.repositoryId && Number.isSafeInteger(count) && count! >= 0 ? count! : undefined;
-}
-
-// Search only metadata values. Serializing whole objects would also match
-// property names such as "title" or "license" in every entry.
-function textValues(value: unknown, output: string[] = []): string[] {
-  if (typeof value === 'string') output.push(value);
-  else if (Array.isArray(value)) for (const item of value) textValues(item, output);
-  else if (value && typeof value === 'object') for (const item of Object.values(value)) textValues(item, output);
-  return output;
-}
-
-export function matchScrolls(scrolls: Scroll[], filters: Filters) {
+export function matchCards(cards: Card[], filters: Filters) {
   const tokens = filters.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-  return scrolls.filter(scroll => {
+  return cards.filter(card => {
     if (tokens.length) {
-      let text = searchText.get(scroll);
+      let text = searchText.get(card);
       if (text === undefined) {
-        text = textValues([scroll.metadata, scroll.entry.owner.login, scroll.entry.id]).join('\n').toLowerCase();
-        searchText.set(scroll, text);
+        const { meta } = card;
+        text = [meta.title, meta.summary, meta.type, meta.difficulty ?? '', ...meta.categories, ...meta.tags, ...meta.platforms, ...meta.authors,
+          meta.ownerLogin, card.fullName, meta.id].join('\n').toLowerCase();
+        searchText.set(card, text);
       }
       if (!tokens.every(token => text.includes(token))) return false;
     }
     return (['type', 'platform', 'difficulty', 'category'] as const).every(facet =>
-      !filters[facet].length || facetValues(scroll, facet).some(value => filters[facet].includes(value)));
+      !filters[facet].length || facetValues(card, facet).some(value => filters[facet].includes(value)));
   });
 }
 
-export function filterScrolls(scrolls: Scroll[], filters: Filters, snapshot?: CommunitySnapshot) {
-  const matches = matchScrolls(scrolls, filters);
-  const primary = new Map(matches.map(scroll => {
-    const score = filters.sort === 'popular' ? repositoryStars(scroll, snapshot) ?? -1
-      : filters.sort === 'newest' ? Date.parse(scroll.firstPublishedAt ?? '') || -1
-      : filters.sort === 'updated' ? Date.parse(scroll.updatedAt ?? '') || -1 : 0;
-    return [scroll, score];
-  }));
+export function filterCards(cards: Card[], filters: Filters) {
+  const matches = matchCards(cards, filters);
+  const score = (card: Card) => filters.sort === 'popular' ? card.stars
+    : filters.sort === 'newest' ? Date.parse(card.meta.createdAt ?? '') || -1
+    : filters.sort === 'updated' ? Date.parse(card.meta.issuedAt) || -1 : 0;
   return matches.sort((a, b) => {
-    const byTitle = alphabet.compare(a.metadata.title, b.metadata.title);
-    const byId = a.entry.id < b.entry.id ? -1 : Number(a.entry.id > b.entry.id);
-    if (filters.sort === 'author') return alphabet.compare(a.entry.owner.login, b.entry.owner.login) || byTitle || byId;
-    if (filters.sort === 'updated') {
-      return primary.get(b)! - primary.get(a)! || (b.epoch ?? 0) - (a.epoch ?? 0) || byTitle || byId;
-    }
-    return primary.get(b)! - primary.get(a)! || (filters.sort === 'title-desc' ? -byTitle : byTitle) || byId;
+    const byTitle = alphabet.compare(a.meta.title, b.meta.title);
+    const byId = a.repositoryId - b.repositoryId;
+    if (filters.sort === 'author') return alphabet.compare(a.meta.ownerLogin, b.meta.ownerLogin) || byTitle || byId;
+    return score(b) - score(a) || (filters.sort === 'title-desc' ? -byTitle : byTitle) || byId;
   });
 }
 

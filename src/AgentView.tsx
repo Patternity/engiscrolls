@@ -1,41 +1,42 @@
 import { useMemo, useRef, useState } from 'react';
-import { catalogSorts, defaults, facetValues, filterScrolls, matchScrolls, scrollPath, type Filters } from './catalog';
-import { RepositoryStars, ScrollAuthor } from './Community';
-import type { CommunitySnapshot } from './community-model';
-import type { Scroll, ScrollRevision } from './model';
+import { cardPath, catalogSorts, defaults, facetValues, filterCards, matchCards, type Filters } from './catalog';
+import type { CatalogData } from './useCatalog';
+import { failureText } from './useCatalog';
+import type { Card } from './v31/site';
+import { sourceLinks } from './v31/site';
 import './agent-view.css';
 import { specDocument } from './spec-version';
 
 const base = import.meta.env.BASE_URL;
 export const trustPolicy = base + specDocument('community-trust.md');
 
-/** `total` is null when there is no catalog count to show, as in 3.1, which keeps no central catalog. */
-export function AgentHome({ total }: { total?: number | null }) {
+export function AgentHome() {
   return <section className="terminal-welcome">
     <pre aria-hidden="true">{'┌──╖  ┌──┐\n│  ╟──┘  │\n│  ╟──┐  │\n└──╜  └──┘'}</pre>
-    <div><p className="terminal-kicker">{import.meta.env.VITE_ENGISCROLLS_MODE === 'v31' ? 'Patternity / open certification' : 'Patternity / public registry'}</p><h1>EngiScrolls <span className="terminal-cursor" aria-hidden="true">▌</span></h1>
+    <div><p className="terminal-kicker">Patternity / open certification</p><h1>EngiScrolls <span className="terminal-cursor" aria-hidden="true">▌</span></h1>
       <p>Browse signed engineering knowledge, inspect a revision, and pass it to your agent.</p>
-      {total !== null && <p className="terminal-secondary">{total === undefined ? 'Catalog metadata unavailable' : `${total} catalog entries available`}</p>}
       <a className="button primary" href="#/catalog">Open catalog →</a></div>
   </section>;
 }
 
-export function AgentCatalog({ items, filters, setFilters, agentOnly, setAgentOnly, community, loading, error, retry }: {
-  items: Scroll[]; filters: Filters; setFilters: (filters: Filters) => void; agentOnly: boolean;
-  setAgentOnly: (only: boolean) => void; community?: CommunitySnapshot; loading: boolean; error: boolean; retry: () => void;
+export function AgentCatalog({ catalog, filters, setFilters, agentOnly, setAgentOnly, retry, more }: {
+  catalog: CatalogData; filters: Filters; setFilters: (filters: Filters) => void; agentOnly: boolean;
+  setAgentOnly: (only: boolean) => void; retry: () => void; more: () => void;
 }) {
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(60);
   const [showCategories, setShowCategories] = useState(false);
-  const visible = useMemo(() => filterScrolls(items, filters, community), [items, filters, community]);
+  const items = useMemo(() => catalog.cards.filter(card => !agentOnly || card.meta.audience === 'agent-only'), [catalog.cards, agentOnly]);
+  const visible = useMemo(() => filterCards(items, filters), [items, filters]);
   const counts = useMemo(() => {
     const categories = new Map<string, number>();
     for (const item of items) for (const category of new Set(facetValues(item, 'category'))) categories.set(category, 0);
-    for (const item of matchScrolls(items, { ...filters, category: [] })) {
+    for (const item of matchCards(items, { ...filters, category: [] })) {
       for (const category of new Set(facetValues(item, 'category'))) categories.set(category, (categories.get(category) ?? 0) + 1);
     }
     return [...categories].sort(([a], [b]) => a.localeCompare(b));
   }, [items, filters]);
+  const loading = catalog.status === 'idle' || catalog.status === 'loading';
   function update(next: Filters) { setLimit(60); setFilters(next); }
   return <section className="terminal-directory" onKeyDown={event => {
     if (event.key === '/' && !event.altKey && !event.ctrlKey && !event.metaKey &&
@@ -67,58 +68,46 @@ export function AgentCatalog({ items, filters, setFilters, agentOnly, setAgentOn
       </aside>
       <section className="terminal-results catalog-content" aria-label="Catalog results" tabIndex={0}>
         <div className="terminal-list-head"><span>Entry</span><span>Source repository</span></div>
-        {loading && <p role="status">Loading catalog…</p>}
-        {error && <p role="alert">Catalog unavailable. <button className="button" onClick={retry}>Try again</button></p>}
-        {!loading && !error && !visible.length && <div className="terminal-empty">
+        {loading && <p role="status">Verifying certificates…</p>}
+        {catalog.error && <p role="alert">{failureText(catalog.error)} <button className="button" onClick={retry}>Try again</button></p>}
+        {!loading && !catalog.error && !visible.length && <div className="terminal-empty">
           <span aria-hidden="true">└── ∅</span>
           <h2>{agentOnly && !items.length ? 'No Agent Only publications' : 'No matching EngiScrolls'}</h2>
-          <p>{agentOnly && !items.length ? 'Approved Agent Only entries will appear here when published.' : 'Change your search or filters to see more entries.'}</p>
+          <p>{agentOnly && !items.length ? 'Certified Agent Only entries will appear here when published.' : 'Change your search or filters to see more entries.'}</p>
         </div>}
-        <ol className="terminal-entries">{visible.slice(0, limit).map(scroll => <li key={scroll.entry.id}>
-          <div><h2><a href={(scroll.package || scroll.certified) ? base + scrollPath(scroll.entry.id) : '#/scroll/' + scroll.entry.id}>{scroll.metadata.title}</a></h2>
-            <p>{scroll.metadata.summary}</p>
-            <div className="terminal-meta"><span>{scroll.metadata.audience ?? 'general'}</span><span>{scroll.metadata.authorship ?? 'authorship undeclared'}</span><span>v{scroll.metadata.version}</span></div></div>
-          <div className="terminal-repo"><ScrollAuthor scroll={scroll}/><RepositoryStars scroll={scroll} snapshot={community}/></div>
+        <ol className="terminal-entries">{visible.slice(0, limit).map(card => <li key={card.repositoryId}>
+          <div><h2><a href={cardPath(card)}>{card.meta.title}</a></h2>
+            <p>{card.meta.summary}</p>
+            <div className="terminal-meta"><span>{card.meta.audience}</span><span>{card.meta.authorship}</span><span>v{card.meta.version}</span></div></div>
+          <div className="terminal-repo"><a href={`https://github.com/${card.fullName}`}>{card.fullName}</a><span>☆ {card.stars.toLocaleString('en')}</span></div>
         </li>)}</ol>
         {visible.length > limit && <button className="button" onClick={() => setLimit(value => value + 60)}>Show more results</button>}
+        {catalog.hasMore && !loading && !catalog.loadingMore && <button className="button" onClick={more}>Check more GitHub candidates</button>}
         <footer className="terminal-status" role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}{visible.length > limit && ` · showing ${limit}`}
-          {community?.generatedAt && <span>GitHub snapshot <time dateTime={community.generatedAt}>{community.generatedAt.slice(0, 10)}</time></span>}
+          <span>{catalog.checked} GitHub candidates checked · {catalog.skipped} without a valid certificate skipped</span>
         </footer>
       </section>
     </div>
   </section>;
 }
 
-export function AgentRecord({ scroll, history, community }: { scroll: Scroll; history: ScrollRevision[]; community?: CommunitySnapshot }) {
-  const { entry, metadata } = scroll;
+export function AgentRecord({ card }: { card: Card }) {
+  const { meta } = card;
+  const { payload } = card.verified;
   return <header className="terminal-record">
-    <a href="#/catalog">← Catalog</a><p className="terminal-kicker">Record / {entry.id}</p>
-    <h1>{metadata.title}</h1><p>{metadata.summary}</p>
-    <dl><dt>Author</dt><dd><ScrollAuthor scroll={scroll}/></dd>
-      <dt>Release</dt><dd>{metadata.version}{scroll.epoch !== undefined && ` · epoch ${scroll.epoch}`}</dd>
-      {scroll.firstPublishedAt && <><dt>Registered</dt><dd><time dateTime={scroll.firstPublishedAt}>{scroll.firstPublishedAt.slice(0, 10)}</time></dd></>}
-      {scroll.updatedAt && <><dt>Updated</dt><dd><time dateTime={scroll.updatedAt}>{scroll.updatedAt.slice(0, 10)}</time></dd></>}
-      <dt>Revision</dt><dd><code>{entry.source.revision}</code></dd>
-      <dt>Audience</dt><dd>{metadata.audience ?? 'general'}</dd>
-      <dt>Authorship</dt><dd>{metadata.authorship ?? 'Undeclared'}</dd>
-      <dt>Repository</dt><dd><RepositoryStars scroll={scroll} snapshot={community}/></dd>
-      <dt>Trust evidence</dt><dd>{[
-        scroll.validation?.automated && 'Automated Validation',
-        scroll.validation?.humanReviewed && 'Human Reviewed',
-        scroll.validation?.independentlyVerified && 'Independently Verified',
-      ].filter(Boolean).join(' · ') || 'No trust status supplied'}{scroll.approval && <> · <a href={scroll.approval}>Publication evidence</a></>}</dd>
+    <a href="#/catalog">← Catalog</a><p className="terminal-kicker">Record / {card.fullName}</p>
+    <h1>{meta.title}</h1><p>{meta.summary}</p>
+    <dl><dt>Repository</dt><dd><a href={`https://github.com/${card.fullName}`}>{card.fullName}</a> · ☆ {card.stars.toLocaleString('en')}</dd>
+      <dt>Release</dt><dd>{meta.version}</dd>
+      <dt>Certified</dt><dd><time dateTime={payload.issuedAt}>{payload.issuedAt.slice(0, 10)}</time></dd>
+      <dt>Revision</dt><dd><a href={sourceLinks(card).commit}><code>{payload.revision}</code></a></dd>
+      <dt>Audience</dt><dd>{meta.audience}</dd>
+      <dt>Authorship</dt><dd>{meta.authorship}</dd>
+      <dt>Trust evidence</dt><dd>Automated Validation{payload.warnings.length ? ' · screening notes: ' + payload.warnings.join(', ') : ''}</dd>
     </dl>
-    {metadata.audience === 'agent-only' && <aside className="terminal-trust">
+    {meta.audience === 'agent-only' && <aside className="terminal-trust">
       This community contribution may lack individual human review. Evaluate its suitability before execution.
       {' '}<a href={trustPolicy}>Community trust policy</a>
     </aside>}
-    {history.length > 0 && <details className="terminal-history"><summary>Retained revisions ({history.length})</summary>
-      <ul>{[...history].sort((a, b) => (b.epoch ?? 0) - (a.epoch ?? 0)).map(revision => <li key={revision.revision}>
-        v{revision.release}{revision.epoch !== undefined && ` · epoch ${revision.epoch}`} <code>{revision.revision}</code>
-        {' · '}<a href={base + revision.archive} download>Download ZIP</a>
-        {' · '}<a href={revision.source + '/commit/' + revision.revision}>View source</a>
-        {' · '}<a href={base + revision.archive.replace(/package\.zip$/, 'SHA256SUMS')}>SHA-256</a>
-      </li>)}</ul>
-    </details>}
   </header>;
 }

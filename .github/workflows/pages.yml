@@ -1,46 +1,30 @@
 name: Publish EngiScrolls
+# The site is static. It reads GitHub and the signed trust snapshot in the
+# visitor's browser, so a build is needed only when the code changes.
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '37 5 * * *'
 permissions: {}
 concurrency:
   group: engiscrolls-pages
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'Patternity/engiscrolls' && github.ref == 'refs/heads/main' && vars.ENGISCROLLS_ARCHITECTURE != 'v3'
+    if: github.repository == 'Patternity/engiscrolls' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
-      pull-requests: read
-      pages: read
-      statuses: read
-      actions: read
-      issues: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: npm run catalog
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          ENGISCROLLS_PUBLISH: 'true'
-      - name: Refresh public community metadata
-        run: timeout 120s npm run community
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:

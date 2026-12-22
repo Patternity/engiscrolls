@@ -10,13 +10,10 @@
     "test": "tsx --test tests/*.test.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "catalog": "tsx scripts/cli.ts catalog",
-    "validate": "tsx scripts/cli.ts validate",
     "test:browser": "playwright test",
     "preview": "vite preview",
     "package:validate": "tsx scripts/package-cli.ts",
-    "community": "tsx scripts/community-cli.ts",
-    "agent": "tsx scripts/agent-cli.ts"
+    "certification": "tsx scripts/v31/cli.ts"
   },
   "repository": {
     "type": "git",
