@@ -139,3 +139,25 @@ test('3.1 Submit shows the exact commit and command, and Search limits degrade h
   await page.getByRole('button', { name: 'Check repository' }).click();
   await expect(page.getByRole('alert')).toContainText('public GitHub repository URL');
 });
+
+test('3.1 pages carry no registry-era copy, and legacy addresses open certified pages', async ({ page, context }) => {
+  const data = await fixture();
+  await serve(page, data);
+  await page.route('**/catalog.json', route => route.fulfill({ json: { schemaVersion: 1, scrolls: [{
+    entry: { id: '9001/config-check', source: { repository: 'https://github.com/author/config-check', repositoryId: 501, revision: 'a'.repeat(40) } },
+    metadata: { audience: 'agent-only' } }] } }));
+  const legacy = /curated registry|maintainers review|registry pull request|Catalog metadata unavailable|public registry|Open registry/;
+  for (const route of ['./', './#/about']) {
+    await page.goto(route);
+    await expect(page.locator('main h1').first()).toBeVisible();
+    expect(await page.locator('main').innerText(), route).not.toMatch(legacy);
+  }
+  await page.goto('./#/scroll/9001/config-check');
+  await expect(page).toHaveURL(/#\/s\/501$/);
+  await page.goto('./#/authors/9001');
+  await expect(page).toHaveURL(/#\/catalog$/);
+  await context.addInitScript(() => localStorage.setItem('engiscrolls-mode', 'agent'));
+  await page.goto('./');
+  await expect(page.locator('.terminal-welcome h1')).toBeVisible();
+  expect(await page.locator('main').innerText()).not.toMatch(legacy);
+});

@@ -9,12 +9,13 @@ import { specDocument } from './spec-version';
 const base = import.meta.env.BASE_URL;
 export const trustPolicy = base + specDocument('community-trust.md');
 
-export function AgentHome({ total }: { total?: number }) {
+/** `total` is null when there is no catalog count to show, as in 3.1, which keeps no central catalog. */
+export function AgentHome({ total }: { total?: number | null }) {
   return <section className="terminal-welcome">
     <pre aria-hidden="true">{'┌──╖  ┌──┐\n│  ╟──┘  │\n│  ╟──┐  │\n└──╜  └──┘'}</pre>
-    <div><p className="terminal-kicker">Patternity / public registry</p><h1>EngiScrolls <span className="terminal-cursor" aria-hidden="true">▌</span></h1>
+    <div><p className="terminal-kicker">{import.meta.env.VITE_ENGISCROLLS_MODE === 'v31' ? 'Patternity / open certification' : 'Patternity / public registry'}</p><h1>EngiScrolls <span className="terminal-cursor" aria-hidden="true">▌</span></h1>
       <p>Browse signed engineering knowledge, inspect a revision, and pass it to your agent.</p>
-      <p className="terminal-secondary">{total === undefined ? 'Catalog metadata unavailable' : `${total} catalog entries available`}</p>
+      {total !== null && <p className="terminal-secondary">{total === undefined ? 'Catalog metadata unavailable' : `${total} catalog entries available`}</p>}
       <a className="button primary" href="#/catalog">Open catalog →</a></div>
   </section>;
 }
