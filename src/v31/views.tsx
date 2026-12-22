@@ -154,7 +154,7 @@ export function Submit31() {
     <div className="submit-layout submission">
       <form className="panel form submission-form" onSubmit={submit} aria-busy={busy}>
         <h2>Source repository</h2>
-        <label>GitHub repository<input required value={url} disabled={busy} onChange={event => setUrl(event.target.value)} placeholder="https://github.com/owner/repository" spellCheck={false}/></label>
+        <label>GitHub repository or commit URL<input required value={url} disabled={busy} onChange={event => setUrl(event.target.value)} placeholder="https://github.com/owner/repository" spellCheck={false}/></label>
         <label>Package root<input value={root} disabled={busy} onChange={event => setRoot(event.target.value)} spellCheck={false}/>
           <span className="field-note">Use <code>.</code> when scroll.json is at the repository root.</span></label>
         {error && <p className="submission-error" role="alert">{error}</p>}
@@ -165,6 +165,7 @@ export function Submit31() {
         <dl><dt>Repository</dt><dd>{result.fullName} (ID {result.repositoryId}, owner ID {result.ownerId})</dd>
           <dt>Commit to certify</dt><dd><code>{result.revision}</code> (tip of {result.defaultBranch})</dd>
           <dt>EngiScroll</dt><dd>{result.scroll ? `${result.scroll.id} ${result.scroll.version} · ${result.scroll.audience}` : 'scroll.json not found at this path'}</dd></dl>
+        {result.unsignedHint && <p className="notice" role="alert">{result.unsignedHint}</p>}
         {!result.hasTopic && <p className="notice">Add the <code>engiscroll</code> topic to the repository so the catalog can find it after merge. Certification does not require it.</p>}
         <ol>
           <li>Install the <a href={site31.appInstallUrl}>EngiScrolls Certification GitHub App</a> for this repository only, if it is not installed yet. It needs Metadata read, Contents write and Pull requests write to open one pull request with the certificate; it cannot merge.</li>

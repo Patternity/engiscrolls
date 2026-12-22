@@ -138,15 +138,22 @@ export async function certifiedReadme(card: Card, signal?: AbortSignal) {
 export interface Submission {
   fullName: string; repositoryId: number; ownerId: number; defaultBranch: string; revision: string; packageRoot: string;
   scroll?: { id: string; version: string; audience: string }; hasTopic: boolean; command: string; ghCommand: string; prSearchUrl: string;
+  /** Set when the selected commit was made by GitHub or is unsigned, so certification would be refused. */
+  unsignedHint?: string;
 }
 
 /** Resolves a public repository URL to canonical identity and the exact commit to certify. */
 export async function resolveSubmission(url: string, packageRoot = '.', signal?: AbortSignal): Promise<Submission> {
-  const match = /^https:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?\/?$/.exec(url.trim());
-  if (!match || /^\.{1,2}$/.test(match[2])) throw new SiteFailure('invalid', 'Enter a public GitHub repository URL such as https://github.com/owner/repository');
+  // A repository URL selects the default branch head; a commit or tree URL selects that exact signed commit.
+  const match = /^https:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100}?)(?:\.git)?(?:\/(?:commit|tree)\/([a-f0-9]{40}))?\/?$/.exec(url.trim());
+  if (!match || /^\.{1,2}$/.test(match[2])) throw new SiteFailure('invalid', 'Enter a public GitHub repository URL such as https://github.com/owner/repository, or the URL of one of its commits');
   const repo = await json<RepoItem & { topics?: string[] }>(`https://api.github.com/repos/${match[1]}/${match[2]}`, signal);
   if (repo.private) throw new SiteFailure('invalid', 'Only public repositories can be certified');
-  const head = await json<{ sha: string }>(`https://api.github.com/repos/${repo.full_name}/commits/${encodeURIComponent(repo.default_branch)}`, signal);
+  const head = await json<{ sha: string; committer?: { login?: string } | null; commit?: { verification?: { verified?: boolean } } }>(
+    `https://api.github.com/repos/${repo.full_name}/commits/${match[3] ?? encodeURIComponent(repo.default_branch)}`, signal);
+  const unsignedHint = head.committer?.login === 'web-flow'
+    ? 'This commit was created by GitHub, for example by merging a pull request, so it cannot be certified. Enter the URL of your own signed commit instead: https://github.com/OWNER/REPO/commit/SHA.'
+    : head.commit?.verification?.verified === false ? 'GitHub does not show this commit as signed. Sign it with the OpenPGP key registered on your account (git commit -S), push, and check again.' : undefined;
   const prefix = packageRoot === '.' ? '' : packageRoot + '/';
   let scroll: Submission['scroll'];
   try {
@@ -157,7 +164,7 @@ export async function resolveSubmission(url: string, packageRoot = '.', signal?:
   }
   const command = formatCommand({ fullName: repo.full_name, revision: head.sha, packageRoot, repositoryId: repo.id, ownerId: repo.owner.id });
   return { fullName: repo.full_name, repositoryId: repo.id, ownerId: repo.owner.id, defaultBranch: repo.default_branch, revision: head.sha, packageRoot,
-    scroll, hasTopic: (repo.topics ?? []).includes(site31.topic), command,
+    scroll, hasTopic: (repo.topics ?? []).includes(site31.topic), command, unsignedHint,
     ghCommand: `gh issue comment ${site31.intakeIssueUrl.split('/').pop()} --repo Patternity/engiscrolls --body '${command}'`,
     prSearchUrl: `https://github.com/${repo.full_name}/pulls?q=is%3Apr+head%3Aengiscroll%2Fcertify-${head.sha.slice(0, 12)}` };
 }
