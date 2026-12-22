@@ -30,7 +30,7 @@ const v31 = import.meta.env.VITE_ENGISCROLLS_MODE === 'v31';
 const Catalog31 = lazy(() => import('./v31/views').then(module => ({ default: module.Catalog31 })));
 const Submit31 = lazy(() => import('./v31/views').then(module => ({ default: module.Submit31 })));
 const Detail31 = lazy(() => import('./v31/views').then(module => ({ default: module.Detail31 })));
-const contribution = registry + '/blob/main/CONTRIBUTING.md';
+const contribution = v31 ? 'https://github.com/Patternity/engineering-scroll-authoring/blob/main/references/CERTIFICATION.md' : registry + '/blob/main/CONTRIBUTING.md';
 const routes = [['/', 'Home'], ['/catalog', 'Catalog'], ['/community', 'Community Projects'], ['/specification', 'Specification'], ['/about', 'About']];
 const currentRoute = () => {
   const path = window.location.pathname.slice(new URL(document.baseURI).pathname.length);
@@ -57,9 +57,10 @@ function Home() {
   return <>
     <section className="hero engineering-grid" ref={grid}>
       <div className="hero-text">
-        <p className="eyebrow">Patternity · Open registry</p>
+        <p className="eyebrow">{v31 ? 'Patternity · Open certification' : 'Patternity · Open registry'}</p>
         <h1 data-microbot-site="hero-heading">Engineering knowledge<br/>built to be reused.</h1>
-        <p className="lead">EngiScrolls is a curated registry of reusable engineering knowledge for AI agents.</p>
+        <p className="lead">{v31 ? 'EngiScrolls certifies reusable engineering knowledge for AI agents, published in its authors’ own GitHub repositories.'
+          : 'EngiScrolls is a curated registry of reusable engineering knowledge for AI agents.'}</p>
         <div className="actions"><a className="button primary" href="#/catalog">Explore EngiScrolls <span aria-hidden="true">→</span></a><a className="button" href="#/submit" data-microbot-site="hero-submit-edge">Submit an EngiScroll</a></div>
       </div>
       <div className="blueprint" aria-hidden="true">
@@ -71,8 +72,10 @@ function Home() {
     {import.meta.env.DEV && microbots.preview && <MicroBotPreview instance={microbots.instance}/>}
     <section className="home-guide" aria-label="Using EngiScrolls">
       <article><span className="eyebrow">The artifact</span><h2>One task, a complete brief</h2><p>A scroll captures the objective, scope, method and acceptance criteria for a specific engineering task.</p></article>
-      <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy it for your agent or download the package, then work with your own inputs and permissions.</p></article>
-      <article><span className="eyebrow">The publication process</span><h2>Every revision is deliberate</h2><p>Authors own the source. Patternity maintainers review the exact signed revision before it appears in the registry.</p><a href={contribution}>Read the contribution guide →</a></article>
+      <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy it for your agent or {v31 ? 'open its certified source' : 'download the package'}, then work with your own inputs and permissions.</p></article>
+      <article><span className="eyebrow">The publication process</span><h2>Every revision is deliberate</h2><p>{v31
+        ? 'Authors own the source and sign each revision. Automated validation checks that exact commit and delivers its certificate to the author’s repository as one pull request.'
+        : 'Authors own the source. Patternity maintainers review the exact signed revision before it appears in the registry.'}</p><a href={contribution}>{v31 ? 'Read the certification guide →' : 'Read the contribution guide →'}</a></article>
     </section>
   </>;
 }
@@ -389,12 +392,29 @@ function Specification() {
   </>;
 }
 
+/** Replaces the current address without adding a history entry. */
+function Redirect({ to }: { to: string }) {
+  useEffect(() => { location.replace(to); }, [to]);
+  return <p role="status">Opening…</p>;
+}
+
+/** In 3.1 a published legacy address opens the scroll's certified page, found by its repository ID. */
+function LegacyAddress({ loading, scrolls, id }: { loading: boolean; scrolls: Scroll[]; id: string }) {
+  const scroll = scrolls.find(item => item.entry.id === id);
+  if (scroll) return <Redirect to={'#/s/' + scroll.entry.source.repositoryId}/>;
+  return loading ? <p role="status">Loading…</p> : <div className="notice"><h1>Page not found</h1><a href="#/catalog">Open the catalog</a></div>;
+}
+
 function About() {
   return <>
     <PageHeading label="Patternity">About EngiScrolls</PageHeading>
     <div className="panel document"><p>EngiScrolls makes reusable engineering knowledge discoverable and inspectable by people and AI coding agents.</p>
-      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Every published update is a separate registry pull request pinned to an exact signed revision of that work. Each EngiScroll page states how its revision was moderated: independent maintainer approval, maintainer self-approval, or automated validation for granted Agent Only publishers.</p>
-      <h2>Open source</h2><p>The registry software, specification and templates are available under the MIT license. Each scroll declares its own license.</p>
+      {v31 ? <><h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Each certified revision is a commit signed by
+        its author. Automated validation checks it and delivers a certificate to the author’s repository as one pull request, which the author decides to merge.
+        No maintainer approves publication and there is no central registry. Moderators act only by exception: they can reject a request, revoke a certificate
+        or suspend a repository through the signed public trust snapshot.</p></> : <>
+      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Every published update is a separate registry pull request pinned to an exact signed revision of that work. Each EngiScroll page states how its revision was moderated: independent maintainer approval, maintainer self-approval, or automated validation for granted Agent Only publishers.</p></>}
+      <h2>Open source</h2><p>The {v31 ? 'EngiScrolls' : 'registry'} software, specification and templates are available under the MIT license. Each scroll declares its own license.</p>
       <h2>Patternity</h2><p>EngiScrolls is a project of <a href="https://github.com/Patternity">Patternity</a>. See the public <a href="https://github.com/Patternity/meta">Patternity meta repository</a> and the <a href={registry}>EngiScrolls source</a>.</p>
       <h2>Get involved</h2><p><a href="#/submit">Submit a scroll</a>, open a <a href={registry + '/issues'}>public issue</a>, or <a href={registry + '/security/advisories/new'}>report a vulnerability privately</a>.</p>
     </div>
@@ -530,11 +550,13 @@ function App() {
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {v31 && (route === '/catalog' || route === '/submit' || route.startsWith('/s/')) ? <Suspense fallback={<p role="status">Loading…</p>}>
         {route === '/catalog' ? <Catalog31 agent={agent}/> : route === '/submit' ? <Submit31/> : <Detail31 route={route.slice(1)}/>}</Suspense> :
-        route === '/' ? (agent ? <AgentHome total={state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
+        route === '/' ? (agent ? <AgentHome total={v31 ? null : state.status === 'ready' ? scrolls.length : undefined}/> : <Home/>)
         : route === '/catalog' ? (agent
           ? <AgentCatalog items={agentRows} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly}
             community={community} loading={state.status === 'loading'} error={state.status === 'error'} retry={retryCatalog}/>
           : <CatalogPage header={humanHeader} restoredOffset={navigation.position?.catalog ?? 0} state={visibleState} filters={filters} setFilters={setFilters} community={community} retry={retryCatalog}/>)
+        : v31 && routeId ? <LegacyAddress loading={state.status === 'loading'} scrolls={state.status === 'ready' ? state.data.scrolls : []} id={routeId}/>
+        : v31 && /^\/authors\/[1-9][0-9]*$/.test(route) ? <Redirect to="#/catalog"/>
         : routeId ? <Detail state={visibleState} id={routeId} community={community} agent={agent} restricted={restricted} switchMode={switchMode}/> :
         route === '/community' ? <CommunityProjects snapshot={community} scrolls={scrolls}/> :
         /^\/authors\/[1-9][0-9]*$/.test(route) ? state.status === 'loading' ? <p role="status">Loading author…</p> :

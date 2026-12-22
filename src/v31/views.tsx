@@ -36,7 +36,7 @@ function CardView({ card }: { card: Card }) {
       <h2><a href={'#/' + formatLocator(card.repositoryId, card.packageRoot)}>{meta.title}</a></h2>
     </div><Copy label="Copy for Agent" produce={() => copyForAgent(card)}/></div>
     <p>{meta.summary}</p>
-    <p className="muted catalog-author"><a href={`https://github.com/${card.fullName}`}>{card.fullName}</a> · ☆ {card.stars.toLocaleString('en')} repository stars</p>
+    <p className="muted catalog-author"><a href={`https://github.com/${card.fullName}`}>{card.fullName}</a> · ☆ {card.stars.toLocaleString('en')} repository {card.stars === 1 ? 'star' : 'stars'}</p>
     <div className="tags">{meta.categories.map(tag => <span className="category" key={tag}>{tag}</span>)}{meta.tags.map(tag => <span key={tag}>{tag}</span>)}</div>
     <p className="muted catalog-status">Certificate verified · Automated Validation{payload.warnings.length ? ` · screening notes: ${payload.warnings.join(', ')}` : ''}</p>
   </article>;
