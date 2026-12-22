@@ -1,0 +1,64 @@
+# EngiScrolls 3.1 certification policy and moderation
+
+## Policy `automated-v1`
+
+### Results
+
+| Result | Meaning | Repository write | Author action |
+| --- | --- | --- | --- |
+| `delivered` | Certificate issued; one pull request opened | One branch, one file, one PR | Merge the PR |
+| `exists` / `published` | Same request already delivered or merged | None | None |
+| `invalid` | A requirement failed. The reply names the code and the fix | None | Fix, sign a new commit, request again |
+| `unauthorized` | Requester is not the owner or a repository administrator | None | Ask an administrator |
+| `denied` | Active moderation restriction | None | Appeal publicly |
+| `retry` | Temporary GitHub problem or archive mismatch | None | Recovery retries within 24 hours; or request again |
+| `app-missing` | App not installed for the repository | None | Install the App, request again |
+| `throttled` / `cancelled` / `ignored` | Intake limits, cancellation or malformed command | None | Wait or correct |
+| `closed` / `conflict` | PR closed by the owner, or the branch holds other content | None | Request again |
+
+### Blocking requirements
+
+- The repository is public and keeps its numeric repository ID and owner ID.
+- The repository is not archived or disabled.
+- A is OpenPGP-signed by the requester with a key registered on GitHub.
+- The requester is the owner or a repository administrator, checked twice:
+  before signing and right before the first write.
+- No symlinks, submodules or special files in the package.
+- The archive bytes match the tree.
+- `validatePackage` passes: schemas, entrypoints, sizes, file counts and text
+  safety.
+- No blocking screening signal: credential access or collection, or
+  validator or agent instruction override.
+- No active suspension or rejection.
+
+### Warnings (signed into the certificate, shown to users)
+
+All other screening signals, for example external network use, shell
+execution or package installation guidance. Warnings never block and never
+need a maintainer.
+
+## Moderation by exception
+
+Moderators are listed by numeric GitHub ID in the trust repository variable
+`ENGISCROLLS_MODERATORS`. Each action runs the `Moderate` workflow. It applies
+the change to `v31-content.json` and publishes the next signed snapshot in
+the same run.
+
+| Action | Scope | Effect | Visible to clients |
+| --- | --- | --- | --- |
+| `reject` | One intake request ID, for N hours | Stops that request before or during processing; re-checked right before writing | Next fresh snapshot (stage reads it live) |
+| `revoke` | One certificate ID, or repository ID + root + revision | Permanent; display and use refused | Online: after the raw CDN cache (about 5 minutes) |
+| `suspend` | Repository ID, optionally root or revision; `issuance` and/or `display` | Temporary; blocks new certificates and/or hides and refuses existing ones | Same |
+| `unsuspend` | A suspension ID | Lifts the suspension; never restores a revoked certificate | Same |
+
+Examples (`gh workflow run moderate.yml -R patternity-certifier/engiscrolls-trust -f change='...'`):
+
+```json
+{"action":"reject","requestId":"2876543210","hours":24,"reason":"Spam request"}
+{"action":"revoke","certificateId":"<32 hex>","reason":"Credential collection found after issuance"}
+{"action":"suspend","suspension":{"id":"repo-123-2026-12","repositoryId":123,"issuance":true,"display":true,"until":"2027-01-31T00:00:00.000Z","reason":"Abuse report under review"}}
+{"action":"unsuspend","id":"repo-123-2026-12","reason":"Resolved"}
+```
+
+Appeals are public. They go in the trust repository's issues and carry no
+private data.

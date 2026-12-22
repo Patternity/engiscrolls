@@ -9,6 +9,8 @@ import type { Candidate } from './discovery';
 import type { CertifiedCard } from '../../src/certified-catalog';
 import { sha256 } from '../validate-package';
 
+const transient = (error: unknown) => error instanceof Error && /HTTP (?:403|429|5\d\d)\b|Network request failed|No response from/.test(error.message);
+
 export interface CertifiedRecord { slug: string; envelope: string; card: CertifiedCard; confirmation: Confirmation }
 export interface RepositorySlice {
   tip: string;
@@ -52,6 +54,8 @@ export async function inspectCandidate(candidate: Candidate, trust: TrustSnapsho
       issued.push({ slug: claimed.id.split('/')[1], envelope });
     }
   } catch (error) {
+    // A transient failure must keep the last verified slice instead of emptying it.
+    if (transient(error)) throw error;
     diagnostics.push(`issuance: ${error instanceof Error ? error.message : 'unavailable'}`);
   }
   const candidates = [...files, ...issued].filter((item, index, all) => all.findIndex(other => other.envelope === item.envelope) === index);
@@ -73,6 +77,7 @@ export async function inspectCandidate(candidate: Candidate, trust: TrustSnapsho
       }
       records.push({ slug, envelope, confirmation, card: card(payload, presentation, repo, envelope, candidate.stargazers_count) });
     } catch (error) {
+      if (transient(error)) throw error;
       diagnostics.push(`${slug}: ${error instanceof Error ? error.message : 'Certificate unavailable'}`);
     }
   }

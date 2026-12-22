@@ -1,0 +1,57 @@
+# Template for patternity-certifier/engiscrolls-trust: .github/workflows/renew-v31.yml
+# Re-signs Trust Snapshot 2 daily with the delegated snapshot key. The root key
+# never enters CI. Not deployed; see docs/v31/OPERATIONS.md.
+name: Renew trust snapshot 2
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: trust-snapshot
+  cancel-in-progress: false
+env:
+  # Reviewed Patternity/engiscrolls revision that provides the 3.1 signer.
+  ENGISCROLLS_REVISION: REPLACE_WITH_REVIEWED_MAIN_SHA
+  SNAPSHOT_FINGERPRINT: 5177B5F358D8C5E7C5079EDBBB3F522718CDCF12
+jobs:
+  renew:
+    if: github.repository == 'patternity-certifier/engiscrolls-trust'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Patternity/engiscrolls
+          ref: ${{ env.ENGISCROLLS_REVISION }}
+          path: engiscrolls
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: engiscrolls
+      - name: Sign the next snapshot with the delegated key
+        env:
+          SNAPSHOT_SIGNING_KEY: ${{ secrets.SNAPSHOT_SIGNING_KEY }}
+          SNAPSHOT_PASSPHRASE: ${{ secrets.SNAPSHOT_PASSPHRASE }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$SNAPSHOT_PASSPHRASE" > "$GNUPGHOME/passphrase"
+          printf 'batch\npinentry-mode loopback\npassphrase-file %s\n' "$GNUPGHOME/passphrase" > "$GNUPGHOME/gpg.conf"
+          printf '%s\n' "$SNAPSHOT_SIGNING_KEY" | gpg --import 2>/dev/null
+          next=$(( $(jq -r '.message' v31-snapshot.json | base64 -d | tail -c +29 | jq .sequence) + 1 ))
+          npx --prefix engiscrolls tsx engiscrolls/scripts/v31/cli.ts sign-trust v31-content.json "$next" "$SNAPSHOT_FINGERPRINT" v31-delegation.json > v31-snapshot.next
+          mv v31-snapshot.next v31-snapshot.json
+      - name: Publish
+        run: |
+          git config user.name 'patternity-certifier'
+          git config user.email '372046868+patternity-certifier@users.noreply.github.com'
+          git add v31-snapshot.json
+          git commit -qm 'Renew EngiScrolls trust snapshot 2'
+          git push -q

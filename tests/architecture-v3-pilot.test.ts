@@ -191,6 +191,14 @@ test('isolated Issue decision, source and issuer signatures, local placement, in
     assert.deepEqual(issuedIndex.index.cards.map(card => card.inventorySha256), [issuedPayload.inventorySha256]);
     assert.equal(issuedIndex.index.cards[0].envelope, issuedEnvelope);
     issuance.splice(issuance.findIndex(item => (item as { id: number }).id === 2000), 2);
+    // Regression: a transient outage of the issuance history keeps the last verified card.
+    const outage = globalThis.fetch;
+    globalThis.fetch = async (input, init) => new URL(String(input)).pathname.endsWith('/issues/9/comments')
+      ? new Response('{}', { status: 503 }) : outage(input, init);
+    const during = await refreshCatalog({ scope: scope([candidate]), trust, directory: state });
+    globalThis.fetch = outage;
+    assert.equal(during.index.cards.length, 1, 'transient failure must not erase the verified record');
+    assert.ok(during.diagnostics.some(item => /keeping the last verified state/.test(item)));
     const unstarred = await refreshCatalog({ scope: scope([]), trust, directory: state });
     assert.equal(unstarred.index.cards.length, 0);
     assert.ok(unstarred.diagnostics.some(item => /no longer starred/.test(item)));
