@@ -21,6 +21,7 @@ import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import { useCatalogHero } from './useCatalogHero';
 import './style.css';
+import { currentSpecVersion } from './spec-version';
 
 const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
@@ -64,7 +65,7 @@ function Home() {
       <div className="blueprint" aria-hidden="true">
         <span className="microbot-rail" data-microbot-site="blueprint-rail"/>
         <div className="diagram"><span className="corner top-left"/><span className="corner top-right"/><span className="corner bottom-left"/><span className="corner bottom-right"/><img src={base + 'mark.svg'} alt=""/><span className="diagram-axis axis-x"/><span className="diagram-axis axis-y"/></div>
-        <div className="diagram-caption"><span>EngiScroll</span><span>Spec 2.1.0</span></div>
+        <div className="diagram-caption"><span>EngiScroll</span><span>Spec {currentSpecVersion}</span></div>
       </div>
     </section>
     {import.meta.env.DEV && microbots.preview && <MicroBotPreview instance={microbots.instance}/>}
