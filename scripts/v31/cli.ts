@@ -4,7 +4,7 @@ import { signBytes } from './sign';
 import { preferencesHome } from '../preferences';
 import { decide } from './decide';
 import { deliver, existingCertificate, issueCertificate, repositoryToken, requesterIsAdmin } from './deliver';
-import { cleanup, moderate, pending, reply, screen, type Accepted, type IntakeConfig, type TrustContent } from './intake';
+import { cleanup, moderate, pending, reply, replyThrottled, screen, type Accepted, type IntakeConfig, type TrustContent } from './intake';
 import { consume, acceptTrust } from './consume';
 import { request } from './http';
 import { canonical, delegationDomain, trustAuthority, trustBytes, trustEnvelope, type TrustRoot, type TrustSnapshot2 } from '../../src/v31/core';
@@ -27,6 +27,11 @@ async function run(): Promise<unknown> {
     case 'screen': return screen(await json(args[0]), intake(), env('GITHUB_TOKEN'));
     case 'recover': return pending(intake(), env('GITHUB_TOKEN'));
     case 'cleanup': return cleanup(intake(), env('GITHUB_TOKEN'), Number(env('ENGISCROLLS_BOT_ID')));
+    case 'notify-throttled': {
+      const items = await json<{ throttled: Accepted; retryAt: string }[]>(args[0]);
+      for (const item of items.slice(0, 20)) await replyThrottled(intake(), env('GITHUB_TOKEN'), item);
+      return { notified: items.length };
+    }
     case 'authorize': {
       // Holds only the App key: mints a metadata-read token for the target and reads the requester's role.
       const accepted = await json<Accepted>(args[0]);

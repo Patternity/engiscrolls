@@ -2,13 +2,21 @@ name: Certification intake
 # EngiScrolls 3.1 automated certification. Inactive until the owner sets
 # ENGISCROLLS_V31_INTAKE=enabled and ENGISCROLLS_INTAKE_ISSUE. No job waits for
 # a person; no job executes code from the submitted repository.
+#
+# Every run also recovers unanswered commands and cleans the intake, so the
+# service never depends on GitHub's best-effort schedule; the schedule is only a
+# backstop for quiet periods. Runs are serialized to avoid duplicate work.
 on:
   issue_comment:
     types: [created]
   schedule:
-    - cron: '*/30 * * * *'
+    # Off the congested top and half of the hour.
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 permissions: {}
+concurrency:
+  group: certification-intake
+  cancel-in-progress: false
 env:
   ENGISCROLLS_INTAKE_REPOSITORY: Patternity/engiscrolls
   ENGISCROLLS_INTAKE_REPOSITORY_ID: ${{ github.repository_id }}
@@ -26,6 +34,7 @@ jobs:
       issues: read
     outputs:
       requests: ${{ steps.screen.outputs.requests }}
+      throttled: ${{ steps.screen.outputs.throttled }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -38,19 +47,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          # The triggering command (if any) plus every unanswered command inside the TTL.
+          : > screened.jsonl
           if [ "$GITHUB_EVENT_NAME" = issue_comment ]; then
-            npx tsx scripts/v31/cli.ts screen "$GITHUB_EVENT_PATH" > screened.json
-            jq -c 'if .state == "accepted" then [.accepted] else [] end' screened.json > requests.json
-          else
-            npx tsx scripts/v31/cli.ts recover > events.json
-            echo '[]' > requests.json
-            for i in $(seq 0 $(( $(jq length events.json) - 1 ))); do
-              jq ".[$i]" events.json > event.json
-              npx tsx scripts/v31/cli.ts screen event.json | jq -c 'select(.state == "accepted") | .accepted' >> accepted.jsonl || true
-            done
-            [ -f accepted.jsonl ] && jq -cs '.' accepted.jsonl > requests.json || true
+            npx tsx scripts/v31/cli.ts screen "$GITHUB_EVENT_PATH" >> screened.jsonl || true
           fi
+          npx tsx scripts/v31/cli.ts recover > events.json || echo '[]' > events.json
+          for i in $(seq 0 $(( $(jq length events.json) - 1 ))); do
+            jq ".[$i]" events.json > event.json
+            npx tsx scripts/v31/cli.ts screen event.json >> screened.jsonl || true
+          done
+          jq -cs '[.[] | select(.state == "accepted") | .accepted] | unique_by(.requestId) | .[:10]' screened.jsonl > requests.json
+          jq -cs '[.[] | select(.state == "throttled") | {throttled, retryAt}] | unique_by(.throttled.requestId) | .[:20]' screened.jsonl > throttled.json
           printf 'requests=%s\n' "$(cat requests.json)" >> "$GITHUB_OUTPUT"
+          printf 'throttled=%s\n' "$(cat throttled.json)" >> "$GITHUB_OUTPUT"
   authorize:
     needs: screen
     if: needs.screen.outputs.requests != '[]' && needs.screen.outputs.requests != ''
@@ -162,8 +172,10 @@ jobs:
             jq ".[$i].signed" results.json > signed.json
             npx tsx scripts/v31/cli.ts deliver request.json signed.json || echo "Delivery $i failed; the next scheduled run retries it."
           done
-  cleanup:
-    if: vars.ENGISCROLLS_V31_INTAKE == 'enabled' && github.event_name != 'issue_comment'
+  maintain:
+    # Runs after every screened run, whether or not anything was delivered.
+    needs: [screen, deliver]
+    if: always() && needs.screen.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -176,7 +188,12 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --ignore-scripts
-      - env:
+      - name: Answer throttled requests, then delete answered commands and expired replies
+        env:
           GITHUB_TOKEN: ${{ github.token }}
           ENGISCROLLS_BOT_ID: '41898282'
-        run: npx tsx scripts/v31/cli.ts cleanup
+          THROTTLED: ${{ needs.screen.outputs.throttled }}
+        run: |
+          printf '%s' "${THROTTLED:-[]}" > throttled.json
+          npx tsx scripts/v31/cli.ts notify-throttled throttled.json
+          npx tsx scripts/v31/cli.ts cleanup

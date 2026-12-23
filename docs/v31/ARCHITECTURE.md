@@ -24,7 +24,8 @@ per-repository Issue, installation enumeration or waiting window.
    once as a comment in the single intake Issue of `Patternity/engiscrolls`.
 3. `certification-intake.yml` runs four isolated jobs:
    - `screen` (Issues read): strict single-line parse, rate limits
-     (5 per sender, 3 per target per hour), 24-hour TTL, replay and
+     (5 per sender, 3 per target per hour, counted from commands and status
+     replies), 24-hour TTL, replay and
      cancellation checks. No secrets.
    - `authorize` (App key only): mints an installation token restricted to the
      target repository with Metadata read, then reads the requester's role.

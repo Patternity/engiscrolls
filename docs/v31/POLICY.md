@@ -11,9 +11,10 @@
 | `invalid` | A requirement failed. The reply names the code and the fix | None | Fix, sign a new commit, request again |
 | `unauthorized` | Requester is not the owner or a repository administrator | None | Ask an administrator |
 | `denied` | Active moderation restriction | None | Appeal publicly |
-| `retry` | Temporary GitHub problem or archive mismatch | None | Recovery retries within 24 hours; or request again |
+| `retry` | Temporary GitHub problem or archive mismatch | None | Post the same command again |
 | `app-missing` | App not installed for the repository | None | Install the App, request again |
-| `throttled` / `cancelled` / `ignored` | Intake limits, cancellation or malformed command | None | Wait or correct |
+| `throttled` | More than 5 requests per sender or 3 per repository in an hour | None | Post again after the time named in the reply |
+| `cancelled` / `ignored` | Edited or deleted command, or malformed command | None | Correct and post again |
 | `closed` / `conflict` | PR closed by the owner, or the branch holds other content | None | Request again |
 
 ### Blocking requirements

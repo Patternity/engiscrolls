@@ -4,7 +4,8 @@
 name: Renew trust snapshot 2
 on:
   schedule:
-    - cron: '23 3 * * *'
+    # Twice a day: GitHub may drop a scheduled run, and a snapshot is valid for 7 days.
+    - cron: '23 3,15 * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:

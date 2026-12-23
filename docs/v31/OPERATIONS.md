@@ -91,8 +91,11 @@ Moderators act only on reports.
 
 ## Failure handling
 
-- **GitHub outage during intake.** The `screen` job of the next scheduled
-  run recovers unanswered commands younger than 24 hours. Delivery resumes
+- **GitHub outage during intake.** Every intake run, triggered by any new
+  command, also recovers unanswered commands younger than 24 hours and then
+  cleans the Issue. The schedule (minutes 7 and 37) is only a backstop:
+  GitHub runs schedules on a best-effort basis and drops many of them.
+  `workflow_dispatch` runs the same maintenance on demand. Delivery resumes
   idempotently from the deterministic branch.
 - **Search outage.** Direct links and pinned agent commands keep working.
 - **Snapshot not renewed.** Clients accept a snapshot for up to 7 days. After
