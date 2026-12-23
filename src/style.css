@@ -7,7 +7,8 @@
 }
 
 :root {
-  color-scheme: light;
+  /* The design has no dark theme yet: "only" stops browsers from darkening the page automatically. */
+  color-scheme: only light;
   --bg: #f3f3ef;
   --panel: #e7e7e2;
   --ink: #141414;
