@@ -9,6 +9,7 @@ export interface AppCredentials { appId: number; privateKey: string }
 export type Delivery =
   | { state: 'delivered' | 'exists'; pullRequest: string; number: number; branch: string }
   | { state: 'published'; pullRequest: string; number: number; branch: string }
+  | { state: 'certified'; message: string }
   | { state: 'closed'; pullRequest: string; number: number; branch: string }
   | { state: 'denied' | 'app-missing' | 'conflict'; message: string };
 
@@ -98,6 +99,14 @@ export async function deliver(input: {
   };
   const pulls = (await api(`/repos/${repo.full_name}/pulls?state=all&head=${encodeURIComponent(repo.full_name.split('/')[0] + ':' + branch)}`, { token }))
     .json<{ number: number; html_url: string; state: string; merged_at: string | null; head: { ref: string } }[]>();
+  // An operation that already reached the default branch is complete; a leftover delivery branch is not a conflict.
+  const merged = pulls.find(item => item.head.ref === branch && item.merged_at);
+  if (merged) return { state: 'published', pullRequest: merged.html_url, number: merged.number, branch };
+  const atBase = await api(`/repos/${repo.full_name}/contents/${path}?ref=${base}`, { token })
+    .then(response => Buffer.from(response.json<{ content: string }>().content, 'base64').toString('utf8'), () => undefined);
+  const published = atBase && await verifyCertificate(atBase, { id: payload.repositoryId, ownerId: payload.ownerId }, await input.freshTrust(), payload.packageRoot)
+    .then(found => businessKey(found.payload) === businessKey(payload), () => false);
+  if (published) return { state: 'certified', message: 'This revision is already certified on the default branch.' };
   const existingBranch = await api(`/repos/${repo.full_name}/git/ref/heads/${branch}`, { token }).then(response => response.json<{ object: { sha: string } }>(), error => {
     if (error instanceof HttpFailure && error.kind === 'not-found') return undefined;
     throw error;

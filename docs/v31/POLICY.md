@@ -7,7 +7,7 @@
 | Result | Meaning | Repository write | Author action |
 | --- | --- | --- | --- |
 | `delivered` | Certificate issued; one pull request opened | One branch, one file, one PR | Merge the PR |
-| `exists` / `published` | Same request already delivered or merged | None | None |
+| `exists` / `published` / `certified` | Same revision already has an open or merged pull request, or its certificate is already on the default branch | None | None |
 | `invalid` | A requirement failed. The reply names the code and the fix | None | Fix, sign a new commit, request again |
 | `unauthorized` | Requester is not the owner or a repository administrator | None | Ask an administrator |
 | `denied` | Active moderation restriction | None | Appeal publicly |
