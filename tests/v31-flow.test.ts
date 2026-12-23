@@ -13,7 +13,7 @@ import {
 import { copyForAgent, resetSiteCache, resolveLocator, resolveSubmission, searchPage, site31, verifyAll, type Card } from '../src/v31/site';
 import { decide } from '../scripts/v31/decide';
 import { deliver, existingCertificate, issueCertificate } from '../scripts/v31/deliver';
-import { cleanup, moderate, pending, reply, screen, type IntakeConfig, type TrustContent } from '../scripts/v31/intake';
+import { cleanup, moderate, pending, reply, replyThrottled, screen, type IntakeConfig, type TrustContent } from '../scripts/v31/intake';
 import { consume } from '../scripts/v31/consume';
 
 const pgpKey = async (name: string) => {
@@ -241,6 +241,19 @@ test('3.1: external authors are certified, delivered, discovered and consumed wi
     await cleanup(config, 'intake-token', 41898282);
     assert.ok(sim.intake.every(item => item.user.type === 'Bot' || !item.body.startsWith('/certify') ||
       !sim.intake.some(reply => reply.body.includes(`request ${item.id}:`))));
+    // Limits survive cleanup: the answered commands are gone, but their status replies still count.
+    assert.ok(!sim.intake.some(item => item.user.type === 'User' && item.body.includes('alice/config-check') &&
+      sim.intake.some(answer => answer.body.includes(`request ${item.id}:`))), 'answered commands were deleted');
+    Object.assign(config, { perTargetPerHour: 3, perSenderPerHour: 5 });
+    const afterCleanup = await screen(sim.comment(alice, submission.command), config, 'intake-token');
+    assert.equal(afterCleanup.state, 'throttled', 'status replies keep the hourly limit after cleanup');
+    if (afterCleanup.state !== 'throttled') throw new Error('unexpected');
+    assert.ok(Date.parse(afterCleanup.retryAt) > Date.now() && Date.parse(afterCleanup.retryAt) <= Date.now() + 3600_000);
+    await replyThrottled(config, 'intake-token', afterCleanup);
+    assert.ok(sim.intake.some(item => item.body.startsWith(`EngiScrolls certification request ${afterCleanup.throttled.requestId}: throttled. `) &&
+      item.body.includes('Post the same command again after')));
+    assert.ok(!(await pending(config, 'intake-token')).some(event => String(event.comment.id) === afterCleanup.throttled.requestId),
+      'a throttled reply answers the command, so recovery leaves it alone');
     resetSiteCache();
     assert.equal((await discover()).length, 1, 'still discoverable after cleanup in a new profile');
     const platformWrites = sim.calls.filter(call => !call.startsWith('GET') && /Patternity\/engiscrolls/.test(call));
