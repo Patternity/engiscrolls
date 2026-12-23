@@ -16,6 +16,7 @@ import { copyForAgent, resolveLocator, SiteFailure, type Card } from './v31/site
 import { parseLocator } from './v31/core';
 import './style.css';
 import { currentSpecVersion, specReleases, specVersions } from './spec-version';
+import { designCredit } from './credits';
 
 const base = import.meta.env.BASE_URL;
 const PackageDetail = lazy(() => import('./PackageDetail'));
@@ -373,7 +374,7 @@ function App() {
         : route === '/specification' ? <Specification/>
         : route === '/about' ? <About/> : <div className="notice"><h1>Page not found</h1><a href="#/">Return home</a></div>}
     </main>
-    <footer className={agent ? "terminal-footer" : undefined}><div className="shell footer"><span>EngiScrolls · A project of <a href="https://github.com/Patternity">Patternity</a></span><a href={registry}>GitHub repository ↗</a></div></footer>
+    <footer className={agent ? "terminal-footer" : undefined}><div className="shell footer"><span>EngiScrolls · A project of <a href="https://github.com/Patternity">Patternity</a>{designCredit && <> · Design by <a href={designCredit.url}>{designCredit.author}</a></>}</span><a href={registry}>GitHub repository ↗</a></div></footer>
   </>;
 }
 

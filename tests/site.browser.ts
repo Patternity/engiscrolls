@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { githubFixture, manyScrolls, serveGitHub } from './v31/browser-fixture';
+import { designCredit } from '../src/credits';
 
 test('public navigation, catalog controls, unknown scroll and specification', async ({ page }) => {
   const errors: string[] = [];
@@ -159,4 +160,18 @@ test('home caption and specification page follow the newest published specificat
   // A specification release must also document itself first on the Specification page.
   await page.goto('./#/specification');
   await expect(page.locator('.panel h2').first()).toHaveText(`Version ${newest}`);
+});
+
+test('every page credits the design from credits.json', async ({ page }) => {
+  await serveGitHub(page, await githubFixture());
+  for (const route of ['./', './#/catalog', './#/s/9999', './#/specification', './#/about', './#/submit']) {
+    await page.goto(route);
+    const footer = page.getByRole('contentinfo');
+    if (designCredit) {
+      await expect(footer.getByRole('link', { name: designCredit.author, exact: true })).toHaveAttribute('href', designCredit.url);
+      await expect(footer).toContainText(`Design by ${designCredit.author}`);
+    } else {
+      await expect(footer).not.toContainText('Design by');
+    }
+  }
 });
