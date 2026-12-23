@@ -128,6 +128,9 @@ test('3.1: external authors are certified, delivered, discovered and consumed wi
     // Before merge nothing is published; after the owner merges, search finds it in a fresh profile.
     assert.equal((await discover()).length, 0);
     sim.merge(general, 1);
+    // Requesting the same revision again after the merge reports it as published, even though the branch remains.
+    assert.equal((await deliver({ request: first.accepted.request, envelope: again!.envelope, payload: again!.payload, fullName: 'alice/config-check',
+      app: appCredentials, freshTrust: async () => trust, requestId: first.accepted.requestId })).state, 'published', 'a merged certificate is not a conflict');
     resetSiteCache();
     const [card] = await discover();
     assert.equal(card.fullName, 'alice/config-check');
