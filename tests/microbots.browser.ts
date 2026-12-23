@@ -38,16 +38,30 @@ test('MicroBots stay in registered Human Home habitats and clean up on transitio
 test('mobile Human Home keeps visitors out of the content and respects viewport and scroll', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.clock.install();
-  await page.addInitScript(() => { Math.random = () => 0; });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+    // Mascot layers live for milliseconds; record each appearance instead of racing the DOM.
+    const seen: { layer: string; onBody: boolean }[] = [];
+    (window as unknown as { mascots: typeof seen }).mascots = seen;
+    new MutationObserver(records => {
+      for (const record of records) for (const node of record.addedNodes) {
+        if (node instanceof HTMLElement && node.dataset.microMascotLayer) {
+          seen.push({ layer: node.dataset.microMascotLayer, onBody: record.target === document.body });
+        }
+      }
+    }).observe(document, { subtree: true, childList: true });
+  });
   await page.goto('./');
   await expect(page.getByRole('heading', { name: /Engineering knowledge/ })).toBeVisible();
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   await page.clock.fastForward(36000);
+  const seen = await page.evaluate(() => (window as unknown as { mascots: { layer: string; onBody: boolean }[] }).mascots);
+  for (const mascot of seen) {
+    expect(mascot.layer).toMatch(/^(blueprint-rail|hero-submit-edge|hero-heading)$/);
+    expect(mascot.onBody).toBe(true);
+  }
   const layers = page.locator('[data-micro-mascot-layer]');
-  const active = layers.first();
   if (await layers.count()) {
-    await expect(active).toHaveAttribute('data-micro-mascot-layer', /^(blueprint-rail|hero-submit-edge|hero-heading)$/);
-    expect(await active.evaluate(node => node.parentElement === document.body)).toBe(true);
     await page.evaluate(() => window.dispatchEvent(new Event('resize')));
     await page.evaluate(() => document.dispatchEvent(new Event('scroll')));
     await expect(layers).toHaveCount(0);
