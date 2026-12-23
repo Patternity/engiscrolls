@@ -18,8 +18,10 @@ function firstPixel(png: Buffer) {
 
 test('browsers that darken pages automatically leave the site light', async ({ page }) => {
   await serveGitHub(page, await githubFixture());
-  for (const route of ['./', './#/catalog', './#/about']) {
+  // Wait for each page's own content before probing and before leaving it.
+  for (const [route, heading] of [['./', /Engineering knowledge/], ['./#/catalog', /EngiScroll catalog/], ['./#/about', /About/]] as const) {
     await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     await page.evaluate(() => {
       const probe = document.createElement('div');
       probe.id = 'background-probe';
