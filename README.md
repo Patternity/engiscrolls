@@ -2,7 +2,7 @@
 
 Reusable engineering knowledge for AI agents, certified automatically and published in its authors' own GitHub repositories. A project of [Patternity](https://github.com/Patternity).
 
-[Catalog](https://patternity.github.io/engiscrolls/) · [Specification](specification/v2.1/README.md) · [Architecture](docs/v31/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
+[Catalog](https://engiscrolls.dev/) · [Specification](specification/v2.1/README.md) · [Architecture](docs/v31/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md)
 
 An EngiScroll is a source-only package: a standard Agent Skill, a methodology, requirements and a human-readable README (see [EngiScroll 2.0.0](specification/v2/README.md) and [2.1.0](specification/v2.1/README.md)).
 
@@ -12,7 +12,7 @@ An EngiScroll is a source-only package: a standard Agent Skill, a methodology, r
 2. Add the `engiscroll` topic to the repository.
 3. Open **Submit** on the site and post the command it shows in the certification intake Issue.
 
-The first time, install the [EngiScrolls Certification GitHub App](https://github.com/apps/engiscrolls-certification) for the repository. Automated CI checks the request and the App opens one pull request with `ENGISCROLL.cert.json`. Merge it and the scroll appears in the catalog. No maintainer approves publication and there is no central registry. See the [policy](docs/v31/POLICY.md) and [EngiScroll Onboarding](https://patternity.github.io/engiscrolls/#/s/1496461643).
+The first time, install the [EngiScrolls Certification GitHub App](https://github.com/apps/engiscrolls-certification) for the repository. Automated CI checks the request and the App opens one pull request with `ENGISCROLL.cert.json`. Merge it and the scroll appears in the catalog. No maintainer approves publication and there is no central registry. See the [policy](docs/v31/POLICY.md) and [EngiScroll Onboarding](https://engiscrolls.dev/#/s/1496461643).
 
 Validate a package locally with `npm run package:validate -- /path/to/scroll`.
 
