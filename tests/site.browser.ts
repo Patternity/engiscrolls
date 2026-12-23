@@ -164,8 +164,12 @@ test('home caption and specification page follow the newest published specificat
 
 test('every page credits the design from credits.json', async ({ page }) => {
   await serveGitHub(page, await githubFixture());
-  for (const route of ['./', './#/catalog', './#/s/9999', './#/specification', './#/about', './#/submit']) {
+  // Wait for each page's own content: lazy routes load chunks through the fixture, which must finish before the test ends.
+  const pages: [string, RegExp][] = [['./', /Engineering knowledge/], ['./#/catalog', /EngiScroll catalog/], ['./#/s/9999', /EngiScroll not found/],
+    ['./#/specification', /Specification/], ['./#/about', /About/], ['./#/submit', /Submit an EngiScroll/]];
+  for (const [route, heading] of pages) {
     await page.goto(route);
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
     const footer = page.getByRole('contentinfo');
     if (designCredit) {
       await expect(footer.getByRole('link', { name: designCredit.author, exact: true })).toHaveAttribute('href', designCredit.url);
