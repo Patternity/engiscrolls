@@ -4,7 +4,7 @@
 
 EngiScrolls are not submitted to this repository. Publish in your own public repository and request certification:
 
-1. Prepare a package that follows [EngiScroll 2.1.0](specification/v2.1/README.md). [EngiScroll Onboarding](https://patternity.github.io/engiscrolls/#/s/1496461643) guides an agent through authoring.
+1. Prepare a package that follows [EngiScroll 2.1.0](specification/v2.1/README.md). [EngiScroll Onboarding](https://engiscrolls.dev/#/s/1496461643) guides an agent through authoring.
 2. Validate it with `npm run package:validate -- /path/to/package`.
 3. Sign the commit with the OpenPGP key registered on your GitHub account (`git commit -S`).
 4. Add the `engiscroll` topic to the repository.

@@ -74,6 +74,11 @@ Current values:
    The intake Issue number and the App slug have defaults in
    `src/v31/site.ts`; `VITE_ENGISCROLLS_INTAKE_ISSUE` and
    `VITE_ENGISCROLLS_APP_SLUG` override them.
+   The site is served at `https://engiscrolls.dev`, a Pages custom domain
+   verified for the organization; `www` and `patternity.github.io/engiscrolls`
+   redirect to it. Schema identifiers keep their original
+   `patternity.github.io/engiscrolls/schemas/` URLs, which the redirect still
+   resolves.
 
 ### Rotation
 
