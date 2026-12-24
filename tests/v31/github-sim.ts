@@ -4,9 +4,10 @@ import { createMessage, readPrivateKey, sign } from 'openpgp';
 import { blobId } from '../../scripts/github';
 
 /**
- * Deterministic in-memory GitHub for EngiScrolls 3.1 tests: REST, raw,
- * codeload archives, Search, GitHub App installation tokens and one intake
- * Issue. Every request is recorded with its method and URL.
+ * Deterministic in-memory GitHub for EngiScrolls tests: REST, raw, codeload
+ * archives, Search, the GraphQL repository reads of the 3.2 reconciler,
+ * GitHub App installation tokens and one intake Issue. Every request is
+ * recorded with its method and URL.
  */
 interface Commit { sha: string; tree: string; files: Map<string, Buffer>; modes: Map<string, string>; payload: string; signature: string | null }
 interface Repo {
@@ -82,7 +83,7 @@ export class GitHubSim {
   }
 
   private apiRepo(repo: Repo) {
-    return { id: repo.id, name: repo.name, full_name: this.fullName(repo), private: repo.private, default_branch: repo.defaultBranch,
+    return { id: repo.id, node_id: `R_sim${repo.id}`, name: repo.name, full_name: this.fullName(repo), private: repo.private, default_branch: repo.defaultBranch,
       stargazers_count: repo.stars, topics: repo.topics, owner: { id: repo.ownerId, login: this.owner(repo).login, type: this.owner(repo).type } };
   }
 
@@ -100,6 +101,34 @@ export class GitHubSim {
       return ok ? { app: true as const } : { invalid: true as const };
     }
     return this.tokens.has(value) ? { token: this.tokens.get(value)! } : { invalid: true as const };
+  }
+
+  /**
+   * The reconciler's repository query: aliased `node(id:)` reads with one
+   * `object(expression: "HEAD:<path>")` per package root. Unknown and private
+   * nodes resolve to null with a NOT_FOUND error, as on GitHub.
+   */
+  graphql(body: { query: string; variables: Record<string, string> }) {
+    const data: Record<string, unknown> = {};
+    const errors: { type: string; message: string }[] = [];
+    for (const [, alias, variable] of body.query.matchAll(/(r\d+): node\(id: \$(r\d+)\)/g)) {
+      const id = /^R_sim(\d+)$/.exec(body.variables[variable] ?? '');
+      const repo = id ? this.repos.get(Number(id[1])) : undefined;
+      if (!repo || repo.private) { data[alias] = null; errors.push({ type: 'NOT_FOUND', message: `Could not resolve ${body.variables[variable]}` }); continue; }
+      const head = repo.branches.get(repo.defaultBranch);
+      const files = head ? this.commits.get(head)?.files : undefined;
+      const owner = this.owner(repo);
+      const node: Record<string, unknown> = { id: `R_sim${repo.id}`, databaseId: repo.id, nameWithOwner: this.fullName(repo), isPrivate: repo.private,
+        stargazerCount: repo.stars, createdAt: '2026-01-01T00:00:00Z', owner: { login: owner.login, databaseId: owner.id },
+        defaultBranchRef: head ? { name: repo.defaultBranch, target: { oid: head } } : null,
+        repositoryTopics: { nodes: repo.topics.map(name => ({ topic: { name } })) } };
+      for (const [, file, expression] of body.query.matchAll(new RegExp(`(${alias}c\\d+): object\\(expression: "HEAD:([^"]+)"\\)`, 'g'))) {
+        const bytes = files?.get(expression);
+        node[file] = bytes ? { oid: blobId(bytes) } : null;
+      }
+      data[alias] = node;
+    }
+    return errors.length ? { data, errors } : { data };
   }
 
   fetch = async (input: string | URL | Request, init: RequestInit = {}) => {
@@ -134,11 +163,18 @@ export class GitHubSim {
       if (!repo || kind !== 'zip' || !commit) return missing();
       return new Response(zipSync(Object.fromEntries([...commit.files].map(([path, bytes]) => [`${repo.name}-${sha}/${path}`, bytes]))));
     }
-    const path = url.pathname;
+    let path = url.pathname;
     const auth = this.auth(headers);
+    if (path === '/graphql' && method === 'POST') return ok(this.graphql(JSON.parse(String(init.body))));
     if (auth && 'invalid' in auth) return ok({ message: 'Bad credentials' }, 401);
     let m: RegExpExecArray | null;
     if ((m = /^\/repositories\/(\d+)$/.exec(path))) { const repo = this.repos.get(Number(m[1])); return repo && !repo.private ? ok(this.apiRepo(repo)) : missing(); }
+    // GitHub serves every repository route by numeric ID as well.
+    if ((m = /^\/repositories\/(\d+)(\/.+)$/.exec(path))) {
+      const repo = this.repos.get(Number(m[1]));
+      if (!repo) return missing();
+      path = `/repos/${this.fullName(repo)}${m[2]}`;
+    }
     if ((m = /^\/user\/(\d+)$/.exec(path))) { const user = this.users.get(Number(m[1])); return user ? ok({ id: user.id, login: user.login, type: user.type }) : missing(); }
     if ((m = /^\/users\/([^/]+)(\/gpg_keys)?$/.exec(path))) {
       const user = [...this.users.values()].find(item => item.login === m![1]);
@@ -212,7 +248,7 @@ export class GitHubSim {
     if ((m = /^\/commits\/(.+)$/.exec(rest))) {
       const ref = decodeURIComponent(m[1]);
       const sha = ref === 'HEAD' ? repo.branches.get(repo.defaultBranch) : repo.branches.get(ref) ?? (this.commits.has(ref) ? ref : undefined);
-      return sha ? ok({ sha }) : missing();
+      return sha ? ok({ sha, html_url: `https://github.com/${this.fullName(repo)}/commit/${sha}` }) : missing();
     }
     if ((m = /^\/git\/ref\/heads\/(.+)$/.exec(rest))) {
       const sha = repo.branches.get(decodeURIComponent(m[1]));

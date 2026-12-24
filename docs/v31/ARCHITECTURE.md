@@ -1,7 +1,10 @@
 # EngiScrolls 3.1 architecture
 
 Status: in production since 2026-12-22. It replaced the registry and the 3.0
-certification design, which were removed.
+certification design, which were removed. Since 3.2, the catalog discovers
+packages through a public issuance log and a derived catalog index, with
+GitHub Search as the fallback: see `docs/v32/ARCHITECTURE.md`. Everything
+else in this document still applies.
 
 ## Principle
 

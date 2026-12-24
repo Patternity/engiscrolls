@@ -30,7 +30,7 @@ test('catalog, filters and Copy for Agent work from GitHub alone, per audience',
   await page.getByRole('checkbox', { name: 'Agent Only' }).check();
   await expect(page.getByRole('heading', { name: 'config-check title' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Human Mode', exact: true }).click();
-  expect(requests.filter(url => /catalog\.json|community\.json|starred|\/issues|\/installations/.test(url))).toEqual([]);
+  expect(requests.filter(url => /\/engiscrolls\/catalog\.json|community\.json|starred|\/issues|\/installations/.test(url))).toEqual([]);
   // Mode switches and filters work on verified results; the Search request is never repeated.
   expect(requests.filter(url => url.includes('/search/repositories'))).toHaveLength(1);
 });

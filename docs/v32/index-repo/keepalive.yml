@@ -1,0 +1,35 @@
+name: Keep schedules alive
+# GitHub disables scheduled workflows in a public repository after 60 days
+# without activity. A weekly commit on the separate `heartbeat` branch keeps
+# reconciliation running through quiet periods. The ruleset on master admits
+# only the EngiScrolls App, so this token cannot change the log.
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  heartbeat:
+    if: github.repository == 'Patternity/engiscrolls-index'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Commit the current time on the heartbeat branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          parent=$(gh api "repos/$repo/git/ref/heads/heartbeat" --jq .object.sha 2>/dev/null || true)
+          tree=$(jq -n --arg time "$(date -u +%FT%TZ)" '{tree: [{path: "heartbeat", mode: "100644", type: "blob", content: $time}]}' |
+            gh api "repos/$repo/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg tree "$tree" --arg parent "$parent" --arg message "Heartbeat $(date -u +%F)" \
+            '{message: $message, tree: $tree, parents: (if $parent == "" then [] else [$parent] end)}' |
+            gh api "repos/$repo/git/commits" --input - --jq .sha)
+          if [ -n "$parent" ]; then
+            gh api -X PATCH "repos/$repo/git/refs/heads/heartbeat" -f sha="$commit" > /dev/null
+          else
+            gh api -X POST "repos/$repo/git/refs" -f ref=refs/heads/heartbeat -f sha="$commit" > /dev/null
+          fi

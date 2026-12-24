@@ -73,6 +73,8 @@ export interface CardMeta {
 export interface Card {
   repositoryId: number; ownerId: number; fullName: string; packageRoot: string; stars: number; defaultBranch: string;
   verified: VerifiedCertificate; certificateText: string; meta: CardMeta; requirements?: Record<string, unknown>;
+  /** Set when the repository name came from the catalog index rather than from GitHub; pages re-resolve it by ID. */
+  listedBy?: 'index';
 }
 
 export interface RepoItem { id: number; full_name: string; owner: { id: number; login: string }; stargazers_count: number; default_branch: string; private: boolean; created_at?: string }
@@ -80,7 +82,7 @@ export interface RepoItem { id: number; full_name: string; owner: { id: number; 
 const strings = (value: unknown) => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string').map(item => item.slice(0, 80)).slice(0, 32) : [];
 
 /** Builds a card from a verified certificate; requirements are optional and only refine the platform facet. */
-async function cardFrom(item: RepoItem, packageRoot: string, verified: VerifiedCertificate, certificateText: string, signal?: AbortSignal): Promise<Card> {
+export async function cardFrom(item: RepoItem, packageRoot: string, verified: VerifiedCertificate, certificateText: string, signal?: AbortSignal): Promise<Card> {
   const manifest = verified.manifest;
   const draft: Card = { repositoryId: item.id, ownerId: item.owner.id, fullName: item.full_name, packageRoot, stars: item.stargazers_count,
     defaultBranch: item.default_branch, verified, certificateText, meta: {
@@ -108,22 +110,32 @@ export async function searchPage(query: string, page: number, signal?: AbortSign
   return { ...result, items: result.items.filter(item => !item.private) };
 }
 
-/** Reads the root certificate of a candidate over raw HTTPS and verifies it; failures stay isolated. */
-export async function verifyCandidate(item: RepoItem, trust: TrustSnapshot2, signal?: AbortSignal): Promise<Card | { failed: string; fullName: string }> {
+export type CandidateFailure = { failed: string; fullName: string };
+
+/**
+ * Reads the certificate of a package at `ref` over raw HTTPS and verifies it;
+ * failures stay isolated. With `certificateSha256`, other bytes are refused.
+ */
+export async function verifyAt(item: RepoItem, packageRoot: string, ref: string, trust: TrustSnapshot2, signal?: AbortSignal,
+  certificateSha256?: string): Promise<Card | CandidateFailure> {
   try {
-    const certificateText = await text(`https://raw.githubusercontent.com/${item.full_name}/HEAD/${certificatePath('.')}`, signal);
-    const verified = await verifyCertificate(certificateText, { id: item.id, ownerId: item.owner.id }, trust, '.', 'display');
+    const certificateText = await text(`https://raw.githubusercontent.com/${item.full_name}/${ref}/${certificatePath(packageRoot)}`, signal);
+    if (certificateSha256 && await sha256(certificateText) !== certificateSha256) return { failed: 'changed', fullName: item.full_name };
+    const verified = await verifyCertificate(certificateText, { id: item.id, ownerId: item.owner.id }, trust, packageRoot, 'display');
     if (verified.restrictions.length) return { failed: 'restricted', fullName: item.full_name };
-    return await cardFrom(item, '.', verified, certificateText, signal);
+    return await cardFrom(item, packageRoot, verified, certificateText, signal);
   } catch (error) {
     if (signal?.aborted) throw error;
     return { failed: error instanceof SiteFailure ? error.kind : 'invalid', fullName: item.full_name };
   }
 }
 
+/** Reads the root certificate of a Search candidate at the default branch. */
+export const verifyCandidate = (item: RepoItem, trust: TrustSnapshot2, signal?: AbortSignal) => verifyAt(item, '.', 'HEAD', trust, signal);
+
 /** Verifies candidates with bounded concurrency while keeping GitHub's order. */
 export async function verifyAll(items: RepoItem[], trust: TrustSnapshot2, signal?: AbortSignal) {
-  const results: (Card | { failed: string; fullName: string })[] = new Array(items.length);
+  const results: (Card | CandidateFailure)[] = new Array(items.length);
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(site31.concurrency, items.length) }, async () => {
     while (next < items.length) {
@@ -143,9 +155,16 @@ export async function resolveLocator(locator: { repositoryId: number; packageRoo
   return cardFrom(repo, locator.packageRoot, verified, certificateText, signal);
 }
 
-/** Pins the commit B that currently holds this exact certificate, then builds the agent text. */
+/**
+ * Pins the commit B that currently holds this exact certificate, then builds
+ * the agent text. B is read by repository ID, and the repository name GitHub
+ * reports for it must match the card, whichever source listed the card.
+ */
 export async function copyForAgent(card: Card, signal?: AbortSignal) {
-  const head = await json<{ sha: string }>(`https://api.github.com/repos/${card.fullName}/commits/HEAD`, signal);
+  const head = await json<{ sha: string; html_url?: string }>(`https://api.github.com/repositories/${card.repositoryId}/commits/HEAD`, signal);
+  if (!head.html_url?.toLowerCase().startsWith(`https://github.com/${card.fullName}/commit/`.toLowerCase())) {
+    throw new SiteFailure('invalid', 'The repository was renamed or moved since this page was loaded; reload it');
+  }
   const pinned = await text(`https://raw.githubusercontent.com/${card.fullName}/${head.sha}/${certificatePath(card.packageRoot)}`, signal);
   if (pinned !== card.certificateText) throw new SiteFailure('invalid', 'The certificate changed since this page was loaded; reload it');
   return agentInstructions({ title: card.verified.card.title, fullName: card.fullName, certificateCommit: head.sha,

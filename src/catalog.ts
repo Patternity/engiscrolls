@@ -16,11 +16,14 @@ export const initialCategories = [
 /** Address of a certified scroll page. */
 export const cardPath = (card: Pick<Card, 'repositoryId' | 'packageRoot'>) => '#/' + formatLocator(card.repositoryId, card.packageRoot);
 
+/** What filters and sorting read: verified cards and index entries that still await verification both have it. */
+export type Listed = Pick<Card, 'repositoryId' | 'packageRoot' | 'fullName' | 'stars' | 'meta'>;
+
 export type Facet = 'type' | 'platform' | 'difficulty' | 'category';
 export type Filters = Record<Facet, string[]> & { query: string; sort: string };
 export const defaults: Filters = { query: '', category: [], platform: [], difficulty: [], type: [], sort: 'popular' };
 
-export function facetValues(card: Card, facet: Facet): readonly string[] {
+export function facetValues(card: Listed, facet: Facet): readonly string[] {
   const { meta } = card;
   switch (facet) {
     case 'type': return [meta.type];
@@ -30,14 +33,14 @@ export function facetValues(card: Card, facet: Facet): readonly string[] {
   }
 }
 
-const searchText = new WeakMap<Card, string>();
+const searchText = new WeakMap<Listed, string>();
 const alphabet = new Intl.Collator('en', { sensitivity: 'base' });
 export const catalogSorts = [
   ['popular', 'Popular'], ['newest', 'Newest'], ['updated', 'Recently Certified'],
   ['title', 'Alphabetical (A–Z)'], ['title-desc', 'Alphabetical (Z–A)'], ['author', 'Author'],
 ] as const;
 
-export function matchCards(cards: Card[], filters: Filters) {
+export function matchCards<T extends Listed>(cards: T[], filters: Filters): T[] {
   const tokens = filters.query.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return cards.filter(card => {
     if (tokens.length) {
@@ -55,14 +58,14 @@ export function matchCards(cards: Card[], filters: Filters) {
   });
 }
 
-export function filterCards(cards: Card[], filters: Filters) {
+export function filterCards<T extends Listed>(cards: T[], filters: Filters): T[] {
   const matches = matchCards(cards, filters);
-  const score = (card: Card) => filters.sort === 'popular' ? card.stars
+  const score = (card: Listed) => filters.sort === 'popular' ? card.stars
     : filters.sort === 'newest' ? Date.parse(card.meta.createdAt ?? '') || -1
     : filters.sort === 'updated' ? Date.parse(card.meta.issuedAt) || -1 : 0;
   return matches.sort((a, b) => {
     const byTitle = alphabet.compare(a.meta.title, b.meta.title);
-    const byId = a.repositoryId - b.repositoryId;
+    const byId = a.repositoryId - b.repositoryId || (a.packageRoot < b.packageRoot ? -1 : a.packageRoot > b.packageRoot ? 1 : 0);
     if (filters.sort === 'author') return alphabet.compare(a.meta.ownerLogin, b.meta.ownerLogin) || byTitle || byId;
     return score(b) - score(a) || (filters.sort === 'title-desc' ? -byTitle : byTitle) || byId;
   });

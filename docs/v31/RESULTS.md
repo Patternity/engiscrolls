@@ -98,8 +98,10 @@ Bundles (gzip):
 | Actions run log | Repository log retention (set it to the minimum) |
 | Trust snapshot entry | None, unless a moderator acts |
 | Registry, catalog, star, Issue, installation list | None |
+| Issuance log line (3.2) | Permanent and public; identifiers only |
 
-Permanent per-scroll records at the platform: **zero**. A moderated scroll
+Permanent per-scroll records at the platform in 3.1: **zero**. Since 3.2,
+one public line in the issuance log per certificate. A moderated scroll
 gets one restriction entry in the signed snapshot, plus a commit in the trust
 repository history.
 

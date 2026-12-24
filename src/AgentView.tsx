@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cardPath, catalogSorts, defaults, facetValues, filterCards, matchCards, type Filters } from './catalog';
-import type { CatalogData } from './useCatalog';
-import { failureText } from './useCatalog';
+import type { CatalogData, Listing } from './useCatalog';
+import { catalogProgress, failureText, isCard, listingKey } from './useCatalog';
 import type { Card } from './v31/site';
 import { sourceLinks } from './v31/site';
 import './agent-view.css';
@@ -19,15 +19,19 @@ export function AgentHome() {
   </section>;
 }
 
-export function AgentCatalog({ catalog, filters, setFilters, agentOnly, setAgentOnly, retry, more }: {
+export function AgentCatalog({ catalog, filters, setFilters, agentOnly, setAgentOnly, retry, more, verify }: {
   catalog: CatalogData; filters: Filters; setFilters: (filters: Filters) => void; agentOnly: boolean;
-  setAgentOnly: (only: boolean) => void; retry: () => void; more: () => void;
+  setAgentOnly: (only: boolean) => void; retry: () => void; more: () => void; verify: (items: Listing[]) => void;
 }) {
   const search = useRef<HTMLInputElement>(null);
   const [limit, setLimit] = useState(60);
   const [showCategories, setShowCategories] = useState(false);
-  const items = useMemo(() => catalog.cards.filter(card => !agentOnly || card.meta.audience === 'agent-only'), [catalog.cards, agentOnly]);
+  const items = useMemo(() => catalog.listings.filter(card => !agentOnly || card.meta.audience === 'agent-only'), [catalog.listings, agentOnly]);
   const visible = useMemo(() => filterCards(items, filters), [items, filters]);
+  const shown = visible.slice(0, limit);
+  const awaiting = shown.filter(item => !isCard(item)).map(listingKey).join();
+  // Only the entries on screen are verified; the rest wait until they are shown.
+  useEffect(() => { if (awaiting) verify(shown); }, [awaiting]); // eslint-disable-line react-hooks/exhaustive-deps
   const counts = useMemo(() => {
     const categories = new Map<string, number>();
     for (const item of items) for (const category of new Set(facetValues(item, 'category'))) categories.set(category, 0);
@@ -75,7 +79,9 @@ export function AgentCatalog({ catalog, filters, setFilters, agentOnly, setAgent
           <h2>{agentOnly && !items.length ? 'No Agent Only publications' : 'No matching EngiScrolls'}</h2>
           <p>{agentOnly && !items.length ? 'Certified Agent Only entries will appear here when published.' : 'Change your search or filters to see more entries.'}</p>
         </div>}
-        <ol className="terminal-entries">{visible.slice(0, limit).map(card => <li key={card.repositoryId}>
+        <ol className="terminal-entries">{shown.map(card => !isCard(card)
+          ? <li key={listingKey(card)} aria-busy="true"><div><p>Verifying certificate…</p></div></li>
+          : <li key={listingKey(card)}>
           <div><h2><a href={cardPath(card)}>{card.meta.title}</a></h2>
             <p>{card.meta.summary}</p>
             <div className="terminal-meta"><span>{card.meta.audience}</span><span>{card.meta.authorship}</span><span>v{card.meta.version}</span></div></div>
@@ -84,7 +90,7 @@ export function AgentCatalog({ catalog, filters, setFilters, agentOnly, setAgent
         {visible.length > limit && <button className="button" onClick={() => setLimit(value => value + 60)}>Show more results</button>}
         {catalog.hasMore && !loading && !catalog.loadingMore && <button className="button" onClick={more}>Check more GitHub candidates</button>}
         <footer className="terminal-status" role="status">{visible.length} {visible.length === 1 ? 'entry' : 'entries'}{visible.length > limit && ` · showing ${limit}`}
-          <span>{catalog.checked} GitHub candidates checked · {catalog.skipped} without a valid certificate skipped</span>
+          <span>{catalogProgress(catalog)}</span>
         </footer>
       </section>
     </div>

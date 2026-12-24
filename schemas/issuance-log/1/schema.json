@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/issuance-log/1/schema.json",
+  "title": "EngiScrolls issuance log entry 1",
+  "description": "One line of the public, append-only issuance log (log/YYYY-MM.jsonl). Identifiers only; the certificate itself stays in the author's repository.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "certificateId",
+    "certificateSha256",
+    "repositoryId",
+    "repositoryNodeId",
+    "ownerId",
+    "packageRoot",
+    "revision",
+    "scrollId",
+    "release",
+    "audience",
+    "issuedAt"
+  ],
+  "properties": {
+    "certificateId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{32}$"
+    },
+    "certificateSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "repositoryId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "repositoryNodeId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_=-]{1,100}$"
+    },
+    "ownerId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "packageRoot": {
+      "type": "string",
+      "maxLength": 180,
+      "pattern": "^(\\.|[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*){0,7})$"
+    },
+    "revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "scrollId": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "release": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "audience": {
+      "enum": [
+        "general",
+        "agent-only"
+      ]
+    },
+    "issuedAt": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "backfill": {
+      "const": true
+    }
+  }
+}

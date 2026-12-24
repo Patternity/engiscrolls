@@ -10,7 +10,7 @@ import { MicroBotPreview, useCatalogMicroBots, useMicroBots } from './MicroBots'
 import { PageHeading } from './PageHeading';
 import { useEngineeringGrid } from './useEngineeringGrid';
 import { useCatalogHero } from './useCatalogHero';
-import { failureText, useCatalog, type CatalogData } from './useCatalog';
+import { catalogProgress, failureText, isCard, listingKey, useCatalog, type CatalogData, type Listing } from './useCatalog';
 import { legacyAddresses } from './legacy-addresses';
 import { copyForAgent, resolveLocator, SiteFailure, type Card } from './v31/site';
 import { parseLocator } from './v31/core';
@@ -71,10 +71,10 @@ function Home() {
   </>;
 }
 
-function CatalogPage({ catalog, retry, more, filters, setFilters, restoredOffset, header }: {
+function CatalogPage({ catalog, retry, more, verify, filters, setFilters, restoredOffset, header }: {
   header: React.RefObject<HTMLElement | null>;
   restoredOffset: number;
-  catalog: CatalogData; retry: () => void; more: () => void;
+  catalog: CatalogData; retry: () => void; more: () => void; verify: (items: Listing[]) => void;
   filters: Filters; setFilters: Dispatch<SetStateAction<Filters>>;
 }) {
   const grid = useEngineeringGrid();
@@ -88,8 +88,12 @@ function CatalogPage({ catalog, retry, more, filters, setFilters, restoredOffset
   }, [hero.hidden, hero.results]);
   const [expanded, setExpanded] = useState<Facet[]>([]);
   const [resultLimit, setResultLimit] = useState(60);
-  const items = catalog.cards.filter(card => card.meta.audience === 'general');
+  const items = catalog.listings.filter(card => card.meta.audience === 'general');
   const visible = filterCards(items, filters);
+  const shown = visible.slice(0, resultLimit);
+  const awaiting = shown.filter(item => !isCard(item)).map(listingKey).join();
+  // Only the listings on screen are verified; the rest wait until they are shown.
+  useEffect(() => { if (awaiting) verify(shown); }, [awaiting]); // eslint-disable-line react-hooks/exhaustive-deps
   const loading = catalog.status === 'idle' || catalog.status === 'loading';
   const groups: { key: Facet; label: string; options: string[] }[] = [
     { key: 'type', label: 'EngiScroll type', options: ['Implementation', 'Hardware integration', 'Troubleshooting', 'Research', 'Investigation', 'Configuration', 'Software integration', 'Auditing'] },
@@ -163,7 +167,9 @@ function CatalogPage({ catalog, retry, more, filters, setFilters, restoredOffset
     {loading && <p role="status">Verifying certificates…</p>}
     {catalog.error && <div className="notice" role="alert"><p>{failureText(catalog.error)}</p><button className="button" onClick={retry}>Try again</button></div>}
     {!loading && !catalog.error && !visible.length && <section className="notice"><h2>{items.length ? 'No matching EngiScrolls' : 'No certified EngiScrolls yet'}</h2><p>{items.length ? 'Change or reset your filters to see more entries.' : <>The first certified EngiScroll will appear here. <a href="#/submit">Submit yours</a>.</>}</p></section>}
-    <div className="results catalog-results">{visible.slice(0, resultLimit).map(card => <article key={card.repositoryId} className="result">
+    <div className="results catalog-results">{shown.map(card => !isCard(card)
+      ? <article key={listingKey(card)} className="result result-pending" aria-busy="true"><p className="muted">Verifying certificate…</p></article>
+      : <article key={listingKey(card)} className="result">
       <div className="catalog-card-heading">
         <div>
           <p className="eyebrow">{card.meta.type} · v{card.meta.version}</p>
@@ -182,7 +188,7 @@ function CatalogPage({ catalog, retry, more, filters, setFilters, restoredOffset
     </article>)}</div>
     {visible.length > resultLimit && <button className="button catalog-more" onClick={() => setResultLimit(limit => limit + 60)}>Show more results</button>}
     {catalog.hasMore && !loading && !catalog.loadingMore && <button className="button catalog-more" onClick={more}>Check more GitHub candidates</button>}
-    {!loading && <p className="muted catalog-progress">{catalog.cards.length} verified among {catalog.checked} GitHub candidates with the engiscroll topic checked; {catalog.skipped} without a valid certificate skipped.
+    {!loading && <p className="muted catalog-progress">{catalogProgress(catalog)}
       Automated Validation checked the signed source, files, schemas, limits and policy. No person reviewed it; it does not establish correctness, safety or authorship.</p>}
       </section>
     </div>
@@ -202,7 +208,8 @@ function ScrollPage({ route, cards, agent, switchMode }: { route: string; cards:
   useEffect(() => {
     const locator = parseLocator(route.slice(1));
     if (!locator) { setState({ route, error: 'This address is not a valid EngiScroll address.' }); return; }
-    const known = !locator.certificateCommit && cards.find(card => card.repositoryId === locator.repositoryId && card.packageRoot === locator.packageRoot);
+    // Index cards carry a repository name from the index, so their page resolves the repository by ID again.
+    const known = !locator.certificateCommit && cards.find(card => card.repositoryId === locator.repositoryId && card.packageRoot === locator.packageRoot && !card.listedBy);
     if (known) { setState({ route, card: known }); return; }
     const controller = new AbortController();
     setState({ route });
@@ -285,7 +292,7 @@ function App() {
   const [filters, setFilters] = useState(defaults);
   const [agentOnly, setAgentOnly] = useState(false);
   const agent = mode === 'agent';
-  const { data: catalog, retry, more } = useCatalog(route === '/catalog');
+  const { data: catalog, retry, more, verify } = useCatalog(route === '/catalog');
   const focusModeSwitch = useRef(false);
   const humanHeader = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -302,7 +309,7 @@ function App() {
     setMode(next);
     if (next === 'human') {
       setAgentOnly(false);
-      const categories = new Set([...initialCategories, ...catalog.cards.filter(card => card.meta.audience === 'general').flatMap(card => facetValues(card, 'category'))]);
+      const categories = new Set([...initialCategories, ...catalog.listings.filter(card => card.meta.audience === 'general').flatMap(card => facetValues(card, 'category'))]);
       setFilters(previous => ({ ...previous, category: previous.category.filter(value => categories.has(value)) }));
     } else {
       setFilters(previous => ({ ...previous, platform: [], difficulty: [], type: [] }));
@@ -365,8 +372,8 @@ function App() {
     <main className="shell main" id="main-content" tabIndex={-1} ref={main}>
       {route === '/' ? (agent ? <AgentHome/> : <Home/>)
         : route === '/catalog' ? (agent
-          ? <AgentCatalog catalog={catalog} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly} retry={retry} more={more}/>
-          : <CatalogPage header={humanHeader} restoredOffset={navigation.position?.catalog ?? 0} catalog={catalog} filters={filters} setFilters={setFilters} retry={retry} more={more}/>)
+          ? <AgentCatalog catalog={catalog} filters={filters} setFilters={setFilters} agentOnly={agentOnly} setAgentOnly={setAgentOnly} retry={retry} more={more} verify={verify}/>
+          : <CatalogPage header={humanHeader} restoredOffset={navigation.position?.catalog ?? 0} catalog={catalog} filters={filters} setFilters={setFilters} retry={retry} more={more} verify={verify}/>)
         : route.startsWith('/s/') ? <ScrollPage route={route} cards={catalog.cards} agent={agent} switchMode={switchMode}/>
         : legacyId && legacyAddresses[legacyId] ? <Redirect to={'#/s/' + legacyAddresses[legacyId]}/>
         : route === '/community' || route.startsWith('/authors/') ? <Redirect to="#/catalog"/>

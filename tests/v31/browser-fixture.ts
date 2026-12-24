@@ -7,6 +7,7 @@ import {
   type CertificatePayload, type TrustSnapshot2,
 } from '../../src/v31/core';
 import { schemaBase } from '../../src/package-model';
+import type { CatalogIndex, IndexEntry } from '../../src/v32/catalog-index';
 
 /** The site's pinned root; tests swap it for a throwaway root inside the served JavaScript. */
 const pinnedRoot = JSON.parse(readFileSync(new URL('../../scripts/trust/v31-root.json', import.meta.url), 'utf8'));
@@ -64,7 +65,7 @@ export async function githubFixture(scrolls: FixtureScroll[] = defaultScrolls) {
       .sort((a, b) => a.path < b.path ? -1 : 1)));
     const revision = hash('revision ' + scroll.name).slice(0, 40);
     const payload: CertificatePayload = { format: 'engiscroll-certificate', version: 2, certificateId: hash(scroll.name).slice(0, 32), issuer: 'auto',
-      issuedAt: new Date(now - 1000 - index * 60_000).toISOString(), policy: 'automated-v1', decision: 'automated', level: 'automated-validation',
+      issuedAt: new Date(now - 1000 - index * 10_000).toISOString(), policy: 'automated-v1', decision: 'automated', level: 'automated-validation',
       repositoryId: scroll.id, ownerId: 900, packageRoot: '.', revision, scrollId: scroll.name, release: '1.0.0', manifestVersion: '2.1.0',
       manifestSha256: hash(manifest), inventorySha256: hash(inventory), audience, authorship, requesterId: 900, signerId: 900, warnings: scroll.warnings ?? [] };
     const text = encodeEnvelope(payload, await issuer.sign(payloadBytes(payload)), Buffer.from(manifest), inventory);
@@ -74,16 +75,33 @@ export async function githubFixture(scrolls: FixtureScroll[] = defaultScrolls) {
 }
 
 export type GitHubFixture = Awaited<ReturnType<typeof githubFixture>>;
+
+/** A 3.2 catalog index for the fixture, listing every certified scroll at commit B. */
+export function fixtureIndex(data: GitHubFixture, change: (entry: IndexEntry, index: number) => IndexEntry = entry => entry,
+  generatedAt = new Date().toISOString()): CatalogIndex {
+  const entries = data.certified.map(({ scroll, payload, text, files }, index) => change({ repositoryId: scroll.id, ownerId: 900,
+    fullName: `author/${scroll.repo}`, packageRoot: '.', defaultBranch: 'main', stars: scroll.stars ?? 1, certificateCommit: head,
+    certificateSha256: hash(text), certificateBlob: hash('blob ' + text).slice(0, 40), certificateId: payload.certificateId, revision: payload.revision,
+    meta: { id: payload.scrollId, title: `${scroll.name} title`, summary: `Summary of ${scroll.name}`, version: payload.release, type: 'Implementation',
+      categories: ['Developer Tools'], tags: [], platforms: JSON.parse(files['requirements.json']).operatingSystems, audience: payload.audience,
+      authorship: payload.authorship, authors: ['Fixture Author'], license: 'MIT', ownerLogin: 'author', createdAt: scroll.createdAt ?? '2026-01-01T00:00:00Z',
+      issuedAt: payload.issuedAt } }, index));
+  return { format: 'engiscrolls-catalog', version: 1, generatedAt, trustSequence: 1, trustAuthority: 'a'.repeat(64), logEntries: entries.length,
+    entries: entries.sort((a, b) => b.stars - a.stars) };
+}
 const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After' };
 
 /** Serves GitHub Search, REST and raw content for the fixture, plus one candidate without a certificate. */
-export async function serveGitHub(page: Page, data: GitHubFixture, options: { searchStatus?: number; tamper?: string } = {}) {
+export async function serveGitHub(page: Page, data: GitHubFixture, options: { searchStatus?: number; tamper?: string; index?: CatalogIndex } = {}) {
   const requests: string[] = [];
   page.on('request', request => requests.push(request.url()));
   const repo = (id: number, name: string, stars: number, createdAt = '2026-01-01T00:00:00Z') => ({ id, full_name: `author/${name}`,
     owner: { id: 900, login: 'author' }, stargazers_count: stars, default_branch: 'main', private: false, topics: ['engiscroll'], created_at: createdAt });
   const repos = [...data.certified.map(({ scroll }) => repo(scroll.id, scroll.repo, scroll.stars ?? 1, scroll.createdAt)), repo(9999, 'unrelated', 0)]
     .sort((a, b) => b.stargazers_count - a.stargazers_count);
+  // The 3.2 catalog index; without one the site falls back to GitHub Search, as 3.1 tests expect.
+  await page.route('https://api.engiscrolls.dev/**', route => options.index && new URL(route.request().url()).pathname === '/v1/catalog.json'
+    ? route.fulfill({ json: options.index, headers: cors }) : route.fulfill({ status: 404, body: 'Not Found', headers: cors }));
   await page.route('https://api.github.com/**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname === '/search/repositories') {
@@ -97,7 +115,12 @@ export async function serveGitHub(page: Page, data: GitHubFixture, options: { se
     const byName = /^\/repos\/author\/([^/]+)$/.exec(url.pathname);
     const found = byId ? repos.find(item => item.id === Number(byId[1])) : byName ? repos.find(item => item.full_name === 'author/' + byName[1]) : undefined;
     if (found) return route.fulfill({ json: found, headers: cors });
-    if (/\/commits\/[^/]+$/.test(url.pathname)) return route.fulfill({ json: { sha: head, committer: { login: 'author' }, commit: { verification: { verified: true } } }, headers: cors });
+    const commit = /^\/(?:repositories\/(\d+)|repos\/author\/([^/]+))\/commits\/[^/]+$/.exec(url.pathname);
+    if (commit) {
+      const owner = commit[1] ? repos.find(item => item.id === Number(commit[1])) : repos.find(item => item.full_name === 'author/' + commit[2]);
+      return route.fulfill({ json: { sha: head, html_url: `https://github.com/${owner?.full_name ?? 'author/unknown'}/commit/${head}`, committer: { login: 'author' },
+        commit: { verification: { verified: true } } }, headers: cors });
+    }
     return route.fulfill({ status: 404, json: {}, headers: cors });
   });
   await page.route('https://raw.githubusercontent.com/**', async route => {
