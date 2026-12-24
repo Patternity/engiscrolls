@@ -160,6 +160,8 @@ jobs:
           RESULTS: ${{ needs.sign.outputs.results }}
           APP_KEY: ${{ secrets.ENGISCROLLS_APP_PRIVATE_KEY }}
           ENGISCROLLS_APP_ID: ${{ vars.ENGISCROLLS_APP_ID }}
+          # 3.2: when set, each certificate is logged in this repository before delivery.
+          ENGISCROLLS_INDEX_REPOSITORY_ID: ${{ vars.ENGISCROLLS_INDEX_REPOSITORY_ID }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           export ENGISCROLLS_STATE="$RUNNER_TEMP/state" ENGISCROLLS_APP_KEY_FILE="$RUNNER_TEMP/app.pem"

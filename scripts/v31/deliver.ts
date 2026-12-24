@@ -81,6 +81,8 @@ export async function requesterIsAdmin(token: string, fullName: string, ownerId:
 export async function deliver(input: {
   request: CertificationRequest; envelope: string; payload: CertificatePayload; app: AppCredentials; fullName: string;
   freshTrust: () => Promise<TrustSnapshot2>; requestId: string; requester?: { id: number; login: string };
+  /** Records the issuance (3.2 issuance log) after every check and before the author's repository is written; a failure stops delivery. */
+  recordIssuance?: (repository: { nodeId: string }) => Promise<unknown>;
 }): Promise<Delivery> {
   const { payload, request, fullName } = input;
   const token = await repositoryToken(input.app, fullName, payload.repositoryId, payload.ownerId);
@@ -91,7 +93,7 @@ export async function deliver(input: {
   }
   const path = certificatePath(payload.packageRoot);
   const branch = await deliveryBranch(request);
-  const repo = (await api(`/repositories/${payload.repositoryId}`, { token })).json<{ default_branch: string; full_name: string }>();
+  const repo = (await api(`/repositories/${payload.repositoryId}`, { token })).json<{ default_branch: string; full_name: string; node_id: string }>();
   const base = (await api(`/repos/${repo.full_name}/git/ref/heads/${encodeURIComponent(repo.default_branch)}`, { token })).json<{ object: { sha: string } }>().object.sha;
   const exact = async (head: string) => {
     const compare = (await api(`/repos/${repo.full_name}/compare/${base}...${head}`, { token })).json<{ files?: { filename: string }[] }>();
@@ -118,10 +120,13 @@ export async function deliver(input: {
     const same = text && await verifyCertificate(text, { id: payload.repositoryId, ownerId: payload.ownerId }, await input.freshTrust(), payload.packageRoot)
       .then(found => businessKey(found.payload) === businessKey(payload), () => false);
     if (!same || !await exact(existingBranch.object.sha)) return { state: 'conflict', message: `Branch ${branch} exists with other content; delete it or request again.` };
+    // Written by an earlier run; recording again is idempotent and heals a run that stopped in between.
+    await input.recordIssuance?.({ nodeId: repo.node_id });
   } else {
     const banned = restrictions(await input.freshTrust(), { repositoryId: payload.repositoryId, packageRoot: payload.packageRoot,
       revision: payload.revision, certificateId: payload.certificateId, requestId: input.requestId }, 'issuance');
     if (banned.length) return { state: 'denied', message: `Issuance was restricted before publication (${banned[0].detail}).` };
+    await input.recordIssuance?.({ nodeId: repo.node_id });
     await api(`/repos/${repo.full_name}/git/refs`, { method: 'POST', token, body: { ref: `refs/heads/${branch}`, sha: base } });
     const previous = await api(`/repos/${repo.full_name}/contents/${path}?ref=${base}`, { token }).then(response => response.json<{ sha: string }>().sha, error => {
       if (error instanceof HttpFailure && error.kind === 'not-found') return undefined;

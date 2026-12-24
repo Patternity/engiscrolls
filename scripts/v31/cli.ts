@@ -7,6 +7,8 @@ import { deliver, existingCertificate, issueCertificate, repositoryToken, reques
 import { cleanup, moderate, pending, reply, replyThrottled, screen, type Accepted, type IntakeConfig, type TrustContent } from './intake';
 import { consume, acceptTrust } from './consume';
 import { request } from './http';
+import { appendLog } from '../v32/log';
+import { logEntry } from '../../src/v32/catalog-index';
 import { canonical, delegationDomain, trustAuthority, trustBytes, trustEnvelope, type TrustRoot, type TrustSnapshot2 } from '../../src/v31/core';
 
 const env = (name: string) => { const value = process.env[name]; if (!value) throw new Error(`${name} is required`); return value; };
@@ -71,8 +73,13 @@ async function run(): Promise<unknown> {
         await reply(config, env('GITHUB_TOKEN'), accepted, signed.state, `${signed.code}: ${signed.message} ${signed.fix ?? ''}`.trim());
         return signed;
       }
+      const app = { appId: Number(env('ENGISCROLLS_APP_ID')), privateKey: await readFile(env('ENGISCROLLS_APP_KEY_FILE'), 'utf8') };
+      // 3.2: with an index repository configured, every certificate is logged before it reaches the author.
+      const indexRepository = Number(process.env.ENGISCROLLS_INDEX_REPOSITORY_ID) || undefined;
+      const recordIssuance = indexRepository ? async ({ nodeId }: { nodeId: string }) =>
+        appendLog(app, indexRepository, await logEntry(signed.payload, signed.envelope, nodeId), process.env.GITHUB_TOKEN) : undefined;
       const result = await deliver({ request: accepted.request, envelope: signed.envelope, payload: signed.payload, fullName: signed.fullName,
-        requestId: accepted.requestId, requester: accepted.requester, freshTrust, app: { appId: Number(env('ENGISCROLLS_APP_ID')), privateKey: await readFile(env('ENGISCROLLS_APP_KEY_FILE'), 'utf8') } });
+        requestId: accepted.requestId, requester: accepted.requester, freshTrust, app, recordIssuance });
       await reply(config, env('GITHUB_TOKEN'), accepted, result.state, 'pullRequest' in result ? result.pullRequest : result.message);
       return result;
     }

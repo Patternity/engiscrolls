@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://patternity.github.io/engiscrolls/schemas/catalog/1/schema.json",
+  "title": "EngiScrolls catalog index 1",
+  "description": "Derived catalog served at /v1/catalog.json. A cache for discovery: clients verify every certificate before showing it. Fields may be added within version 1.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "generatedAt",
+    "trustSequence",
+    "trustAuthority",
+    "logEntries",
+    "entries"
+  ],
+  "properties": {
+    "format": {
+      "const": "engiscrolls-catalog"
+    },
+    "version": {
+      "const": 1
+    },
+    "generatedAt": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "trustSequence": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "trustAuthority": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "logEntries": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "repositoryId",
+          "ownerId",
+          "fullName",
+          "packageRoot",
+          "defaultBranch",
+          "stars",
+          "certificateCommit",
+          "certificateSha256",
+          "certificateBlob",
+          "certificateId",
+          "revision",
+          "meta"
+        ],
+        "properties": {
+          "repositoryId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "ownerId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "fullName": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}$"
+          },
+          "packageRoot": {
+            "type": "string",
+            "maxLength": 180,
+            "pattern": "^(\\.|[A-Za-z0-9][A-Za-z0-9_.-]*(/[A-Za-z0-9][A-Za-z0-9_.-]*){0,7})$"
+          },
+          "defaultBranch": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "stars": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "certificateCommit": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "certificateSha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "certificateBlob": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "certificateId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "revision": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "meta": {
+            "type": "object",
+            "required": [
+              "id",
+              "title",
+              "summary",
+              "version",
+              "type",
+              "categories",
+              "tags",
+              "platforms",
+              "audience",
+              "authorship",
+              "authors",
+              "license",
+              "ownerLogin",
+              "issuedAt"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "version": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "type": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "categories": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "tags": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "platforms": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "difficulty": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "audience": {
+                "enum": [
+                  "general",
+                  "agent-only"
+                ]
+              },
+              "authorship": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "authors": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "license": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "ownerLogin": {
+                "type": "string",
+                "maxLength": 39
+              },
+              "createdAt": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "issuedAt": {
+                "type": "string",
+                "maxLength": 24,
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

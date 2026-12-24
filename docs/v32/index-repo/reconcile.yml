@@ -1,0 +1,73 @@
+name: Reconcile catalog index
+# EngiScrolls 3.2. Builds https://api.engiscrolls.dev/v1/catalog.json from the
+# issuance log in this repository and from GitHub, using reviewed code from
+# Patternity/engiscrolls at a pinned revision. It holds no write access to the
+# log: only Pages is written, and only when something changed.
+on:
+  push:
+    branches: [master]
+    paths: ['log/**']
+  schedule:
+    # Every 10 minutes, off the congested top of the hour. GitHub may delay or drop runs.
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: reconcile
+  cancel-in-progress: false
+env:
+  # Set to the reviewed main SHA of Patternity/engiscrolls.
+  ENGISCROLLS_REVISION: 0000000000000000000000000000000000000000
+  ENGISCROLLS_INDEX_URL: https://api.engiscrolls.dev/v1/catalog.json
+jobs:
+  reconcile:
+    if: github.repository == 'Patternity/engiscrolls-index'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      publish: ${{ steps.reconcile.outputs.publish }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: index
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: Patternity/engiscrolls
+          ref: ${{ env.ENGISCROLLS_REVISION }}
+          persist-credentials: false
+          path: engiscrolls
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: engiscrolls
+      - id: reconcile
+        name: Read the log, check GitHub and verify changed certificates
+        working-directory: engiscrolls
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          export ENGISCROLLS_STATE="$RUNNER_TEMP/state"
+          mkdir -m 700 "$ENGISCROLLS_STATE"
+          npx tsx scripts/v32/cli.ts reconcile ../index/log "$ENGISCROLLS_INDEX_URL" "$RUNNER_TEMP/site"
+      - if: steps.reconcile.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: ${{ runner.temp }}/site
+  deploy:
+    needs: reconcile
+    if: needs.reconcile.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
