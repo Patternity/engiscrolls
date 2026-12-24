@@ -22,7 +22,9 @@ jobs:
         run: |
           set -euo pipefail
           repo="$GITHUB_REPOSITORY"
-          parent=$(gh api "repos/$repo/git/ref/heads/heartbeat" --jq .object.sha 2>/dev/null || true)
+          # Without the branch, gh prints the error body, so anything but a commit SHA means "no parent".
+          parent=$(gh api "repos/$repo/git/ref/heads/heartbeat" --jq .object.sha 2>/dev/null) || parent=""
+          [[ "$parent" =~ ^[0-9a-f]{40}$ ]] || parent=""
           tree=$(jq -n --arg time "$(date -u +%FT%TZ)" '{tree: [{path: "heartbeat", mode: "100644", type: "blob", content: $time}]}' |
             gh api "repos/$repo/git/trees" --input - --jq .sha)
           commit=$(jq -n --arg tree "$tree" --arg parent "$parent" --arg message "Heartbeat $(date -u +%F)" \
