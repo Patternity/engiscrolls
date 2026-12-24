@@ -477,3 +477,48 @@ body { overflow-x: clip }
    gestures: their text is not selectable, form fields are. */
 .site-header, .terminal-header, .engineering-grid, .page-heading { -webkit-user-select: none; user-select: none }
 :is(.site-header, .terminal-header, .engineering-grid, .page-heading) :is(input, textarea) { -webkit-user-select: text; user-select: text }
+
+/* Rounded UI (design trial): rounded plates, buttons and form fields in the manner of the Patternity
+   site. Colors, type and layout stay as they are. Agent Mode keeps its square terminal look. */
+:root {
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --field-ring: 0 0 0 3px rgba(32, 88, 137, .28);
+  --plate-shadow: 0 1px 2px rgba(20, 20, 20, .04), 0 10px 28px -18px rgba(20, 20, 20, .28);
+}
+.agent-mode { --radius-sm: 0; --radius: 0; --radius-lg: 0; --field-ring: none; --plate-shadow: none; }
+
+/* Buttons */
+.button { border-width: 1.5px; border-radius: var(--radius); padding-inline: 1.05rem; transition: background .15s, color .15s, border-color .15s; }
+.button.primary, .nav-submit { border-radius: var(--radius); }
+#root:has(.catalog-intro[data-compact="true"]) .nav-submit { border-radius: var(--radius); }
+
+/* Form fields */
+input, select { border-width: 1.5px; border-radius: var(--radius); transition: border-color .15s, box-shadow .15s; }
+input:focus-visible, select:focus-visible { outline: none; box-shadow: var(--field-ring); }
+.facet-option input { border-width: 1.5px; border-radius: 4px; }
+.agent-mode .facet-option input { border-radius: 0; }
+
+/* Plates */
+.home-guide article, .panel, .notice, .result, .package-document, .blueprint, pre, .package-image {
+  border-radius: var(--radius-lg);
+}
+.home-guide article { border: 1px solid transparent; }
+#root:not(.agent-mode) .scroll-actions { border-radius: var(--radius-lg); box-shadow: var(--plate-shadow); }
+.result { border: 1px solid var(--line); box-shadow: var(--plate-shadow); transition: border-color .15s, box-shadow .15s; }
+.result:hover, .result:focus-within { border-color: var(--accent); border-left-color: var(--accent); }
+.notice { border-left-width: 4px; }
+pre { border-radius: var(--radius); }
+.package-image { border-radius: var(--radius); }
+.submission-error { border-radius: var(--radius); }
+.blueprint .diagram-caption { border-radius: 0; }
+
+/* Chips and tags */
+.tags span { border-radius: 999px; padding-inline: .6rem; }
+.home-guide .eyebrow, .catalog-results .eyebrow { border-radius: var(--radius-sm); }
+.agent-mode .tags span { border-radius: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .button, input, select, .result { transition: none; }
+}
