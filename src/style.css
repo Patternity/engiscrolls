@@ -497,11 +497,25 @@ body { overflow-x: clip }
 /* Form fields */
 input, select { border-width: 1.5px; border-radius: var(--radius); transition: border-color .15s, box-shadow .15s; }
 input:focus-visible, select:focus-visible { outline: none; box-shadow: var(--field-ring); }
+/* Chrome sizes a select by its font, not its line height: one fixed height keeps fields that sit side by
+   side flush, here and in the compact catalog header. */
+#root:not(.agent-mode) input:not([type=checkbox]):not([type=radio]), #root:not(.agent-mode) select { height: 48px; }
+#root:not(.agent-mode) .catalog-intro[data-compact="true"] .catalog-search :is(input, select) { height: 42px; }
+/* A chevron with room to breathe inside the rounded corner. */
+#root:not(.agent-mode) select {
+  -webkit-appearance: none; appearance: none; padding-right: 2.6rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23141414' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 1rem center; background-size: 12px 8px;
+}
+@media (forced-colors: active) {
+  #root:not(.agent-mode) select { -webkit-appearance: auto; appearance: auto; background-image: none; padding-right: .75rem; }
+}
 .facet-option input { border-width: 1.5px; border-radius: 4px; }
 .agent-mode .facet-option input { border-radius: 0; }
 
 /* Plates */
-.home-guide article, .panel, .notice, .result, .package-document, .blueprint, pre, .package-image {
+/* The logo frame in the home hero stays square. */
+.home-guide article, .panel, .notice, .result, .package-document, pre, .package-image {
   border-radius: var(--radius-lg);
 }
 .home-guide article { border: 1px solid transparent; }
@@ -512,7 +526,6 @@ input:focus-visible, select:focus-visible { outline: none; box-shadow: var(--fie
 pre { border-radius: var(--radius); }
 .package-image { border-radius: var(--radius); }
 .submission-error { border-radius: var(--radius); }
-.blueprint .diagram-caption { border-radius: 0; }
 
 /* Chips and tags */
 .tags span { border-radius: 999px; padding-inline: .6rem; }
