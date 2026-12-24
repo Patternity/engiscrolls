@@ -333,7 +333,7 @@ Requests per catalog visit:
 3. Pages:
    - source: GitHub Actions;
    - custom domain: `api.engiscrolls.dev`;
-   - DNS: a CNAME record `api` → `patternity.github.io.`.
+   - DNS: a CNAME record `api` → `patternity.github.io.` (added 2026-12-24).
 4. Ruleset on `master`:
    - block force pushes and deletion;
    - restrict updates to the App.
@@ -358,15 +358,10 @@ Requests per catalog visit:
   - a request budget test asserts 0 Search requests.
 - **Pilot** on real GitHub with one test repository, as for 3.1.
 
-## Open questions
+## Decisions and open questions
 
-1. **Hostname.**
-   - `api.engiscrolls.dev`: one DNS record now, and later a server takes over
-     without a site release.
-   - `patternity.github.io/engiscrolls-index`: no DNS now, but a site release
-     later.
-
-   Recommended: `api.engiscrolls.dev`.
+1. **Hostname.** Decided on 2026-12-24: `api.engiscrolls.dev`. The owner
+   added the CNAME record `api` → `patternity.github.io.`.
 2. **Unlogged certificates.** A valid certificate that is missing from the
    log can be reported only (recommended for 3.2), or hidden from the catalog.
    Hiding gives Certificate Transparency-style enforcement.
