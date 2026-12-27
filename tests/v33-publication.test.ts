@@ -139,3 +139,59 @@ test('3.3: an author without any signing key publishes through API commits, as a
     await rm(home, { recursive: true, force: true });
   }
 });
+
+test('3.3: trust loads from the first location that yields an acceptable snapshot, never a stale one', async () => {
+  const { fetchTrust } = await import('../scripts/v31/consume');
+  const { loadTrust } = await import('../src/v31/site');
+  const sim = new GitHubSim();
+  const nativeFetch = globalThis.fetch;
+  globalThis.fetch = sim.fetch as typeof fetch;
+  const home = await mkdtemp(join(tmpdir(), 'engiscrolls-v33-trust-'));
+  try {
+    const [root, snapshotKey] = await Promise.all([pgpKey('root'), pgpKey('snapshot')]);
+    const now = Date.now();
+    const content: TrustContent = { version: 2, keys: [], revokedCertificates: [], revokedRevisions: [], suspensions: [], rejections: [] };
+    const delegation = { version: 1, generatedAt: new Date(now - 60_000).toISOString(), expiresAt: new Date(now + 86400_000).toISOString(),
+      authority: await trustAuthority(content), keys: [{ fingerprint: snapshotKey.fingerprint, publicKey: snapshotKey.publicKey }] };
+    const delegationBytes = new TextEncoder().encode(delegationDomain + canonical(delegation) + '\n');
+    const delegated = JSON.stringify({ message: toBase64(delegationBytes), signature: await root.sign(delegationBytes) }) + '\n';
+    const signed = async (sequence: number) => {
+      const trust = { ...content, sequence, generatedAt: new Date(now - 1000).toISOString(), expiresAt: new Date(now + 3600_000).toISOString() } as TrustSnapshot2;
+      return trustEnvelope(trust, await snapshotKey.sign(trustBytes(trust)), delegated);
+    };
+    const primary = 'https://raw.githubusercontent.com/Patternity/engiscrolls-trust/main/v31-snapshot.json';
+    const fallback = 'https://raw.githubusercontent.com/old-owner/engiscrolls-trust/main/v31-snapshot.json';
+    const pin = { fingerprint: root.fingerprint, publicKey: root.publicKey, minimumSequence: 1, snapshotUrl: primary, fallbackSnapshotUrls: [fallback] };
+    const at = (url: string) => new URL(url).pathname;
+
+    // Before the move: the primary does not exist yet, the fallback serves.
+    sim.files.set(at(fallback), await signed(2));
+    assert.equal((await fetchTrust(home, pin)).snapshot.sequence, 2);
+    assert.ok(sim.calls.findIndex(call => call.includes('/Patternity/')) < sim.calls.findIndex(call => call.includes('/old-owner/')), 'primary first');
+    site31.root = pin;
+    resetSiteCache();
+    assert.equal((await loadTrust()).sequence, 2, 'the site uses the same order');
+
+    // A stale or broken primary never wins: the newer fallback is accepted, the stored sequence never drops.
+    sim.files.set(at(primary), await signed(1));
+    sim.files.set(at(fallback), await signed(3));
+    assert.equal((await fetchTrust(home, pin)).snapshot.sequence, 3);
+    sim.files.set(at(primary), 'not a snapshot');
+    assert.equal((await fetchTrust(home, pin)).snapshot.sequence, 3);
+
+    // After the move: the primary serves, and no location can roll back what was accepted.
+    sim.files.set(at(primary), await signed(4));
+    sim.files.delete(at(fallback));
+    assert.equal((await fetchTrust(home, pin)).snapshot.sequence, 4);
+    sim.files.set(at(primary), await signed(3));
+    sim.files.set(at(fallback), await signed(2));
+    await assert.rejects(fetchTrust(home, pin), /rollback/);
+    sim.files.delete(at(primary));
+    sim.files.delete(at(fallback));
+    await assert.rejects(fetchTrust(home, pin));
+  } finally {
+    globalThis.fetch = nativeFetch;
+    resetSiteCache();
+    await rm(home, { recursive: true, force: true });
+  }
+});

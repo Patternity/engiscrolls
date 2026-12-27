@@ -84,7 +84,17 @@ export interface TrustSnapshot2 {
   rejections: { requestId: string; until: string }[];
 }
 
-export interface TrustRoot { fingerprint: string; publicKey: string; minimumSequence: number; snapshotUrl: string }
+export interface TrustRoot {
+  fingerprint: string; publicKey: string; minimumSequence: number; snapshotUrl: string;
+  /** Tried in order when `snapshotUrl` yields no acceptable snapshot; used while the trust repository moves. */
+  fallbackSnapshotUrls?: string[];
+}
+
+/**
+ * Snapshot locations in order. A location only adds availability: whatever
+ * it serves must verify against the pinned root and pass the monotonic check.
+ */
+export const snapshotUrls = (root: TrustRoot) => [root.snapshotUrl, ...(root.fallbackSnapshotUrls ?? [])];
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });

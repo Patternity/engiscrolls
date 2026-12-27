@@ -1,6 +1,6 @@
 import rootConfig from '../../scripts/trust/v31-root.json';
 import {
-  agentInstructions, certificatePath, formatCommand, parseCertificate, sha256, verifyCertificate, verifyTrust,
+  agentInstructions, certificatePath, formatCommand, parseCertificate, sha256, snapshotUrls, verifyCertificate, verifyTrust,
   type TrustRoot, type TrustSnapshot2, type VerifiedCertificate,
 } from './core';
 
@@ -53,11 +53,21 @@ export function resetSiteCache() { trustCache = undefined; }
 /** Authenticated trust for display. The highest accepted sequence is remembered to refuse rollback. */
 export function loadTrust(signal?: AbortSignal) {
   trustCache ??= (async () => {
-    const raw = await text(site31.root.snapshotUrl, signal, 1024 * 1024);
     const seen = Number(globalThis.localStorage?.getItem('engiscrolls-v31-trust-sequence') ?? 0);
-    const { snapshot } = await verifyTrust(raw, { ...site31.root, minimumSequence: Math.max(site31.root.minimumSequence, seen) });
-    globalThis.localStorage?.setItem('engiscrolls-v31-trust-sequence', String(snapshot.sequence));
-    return snapshot;
+    let failure: unknown;
+    // The first location whose snapshot verifies wins; a missing or stale location never lowers the sequence.
+    for (const url of snapshotUrls(site31.root)) {
+      try {
+        const raw = await text(url, signal, 1024 * 1024);
+        const { snapshot } = await verifyTrust(raw, { ...site31.root, minimumSequence: Math.max(site31.root.minimumSequence, seen) });
+        globalThis.localStorage?.setItem('engiscrolls-v31-trust-sequence', String(snapshot.sequence));
+        return snapshot;
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        failure = error;
+      }
+    }
+    throw failure;
   })();
   trustCache.catch(() => { trustCache = undefined; });
   return trustCache;

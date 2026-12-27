@@ -44,7 +44,7 @@ const delegation = { version: 1, generatedAt: new Date(start).toISOString(), exp
   keys: [{ fingerprint: snapshotKey.fingerprint, publicKey: snapshotKey.publicKey }] };
 const delegationBytes = new TextEncoder().encode(delegationDomain + canonical(delegation) + '\n');
 const trust = { ...content, sequence: 1, generatedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86400_000 * 6).toISOString() } as TrustSnapshot2;
-const snapshotUrl = 'https://raw.githubusercontent.com/patternity-certifier/engiscrolls-trust/main/v31-snapshot.json';
+const snapshotUrl = 'https://raw.githubusercontent.com/Patternity/engiscrolls-trust/main/v31-snapshot.json';
 sim.files.set(new URL(snapshotUrl).pathname, trustEnvelope(trust, await snapshotKey.sign(trustBytes(trust)),
   JSON.stringify({ message: toBase64(delegationBytes), signature: await root.sign(delegationBytes) }) + '\n'));
 const rootPin = { fingerprint: root.fingerprint, publicKey: root.publicKey, minimumSequence: 1, snapshotUrl };

@@ -51,12 +51,12 @@ async function world() {
   const publishTrust = async () => {
     state.trust = { ...content, sequence: ++state.sequence, generatedAt: new Date(Date.now() - 1000).toISOString(),
       expiresAt: new Date(Date.now() + 6 * 86400_000).toISOString() } as TrustSnapshot2;
-    sim.files.set('/patternity-certifier/engiscrolls-trust/main/v31-snapshot.json', trustEnvelope(state.trust, await snapshotKey.sign(trustBytes(state.trust)), delegationEnvelope));
+    sim.files.set('/Patternity/engiscrolls-trust/main/v31-snapshot.json', trustEnvelope(state.trust, await snapshotKey.sign(trustBytes(state.trust)), delegationEnvelope));
     resetSiteCache();
   };
   await publishTrust();
   site31.root = { fingerprint: root.fingerprint, publicKey: root.publicKey, minimumSequence: 1,
-    snapshotUrl: 'https://raw.githubusercontent.com/patternity-certifier/engiscrolls-trust/main/v31-snapshot.json' };
+    snapshotUrl: 'https://raw.githubusercontent.com/Patternity/engiscrolls-trust/main/v31-snapshot.json' };
   const app = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { type: 'spki', format: 'pem' }, privateKeyEncoding: { type: 'pkcs8', format: 'pem' } });
   sim.appPublicKey = app.publicKey;
   const alice = await authorKey;

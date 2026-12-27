@@ -5,8 +5,7 @@ import { preferencesHome } from '../preferences';
 import { decide } from './decide';
 import { deliver, existingCertificate, issueCertificate, repositoryToken, requesterIsAdmin } from './deliver';
 import { cleanup, moderate, pending, reply, replyThrottled, screen, type Accepted, type IntakeConfig, type TrustContent } from './intake';
-import { consume, acceptTrust } from './consume';
-import { request } from './http';
+import { consume, fetchTrust } from './consume';
 import { appendLog } from '../v32/log';
 import { logEntry } from '../../src/v32/catalog-index';
 import { canonical, delegationDomain, trustAuthority, trustBytes, trustEnvelope, type TrustRoot, type TrustSnapshot2 } from '../../src/v31/core';
@@ -19,8 +18,7 @@ const intake = (): IntakeConfig => ({ repository: env('ENGISCROLLS_INTAKE_REPOSI
   perSenderPerHour: 5, perTargetPerHour: 3 });
 // CI keeps no state between runs; each stage authenticates fresh trust in a private temporary home.
 const freshTrust = async (): Promise<TrustSnapshot2> => {
-  const root = await pinnedRoot();
-  return (await acceptTrust(env('ENGISCROLLS_STATE'), root, (await request(root.snapshotUrl, { max: 1024 * 1024 })).bytes.toString('utf8'))).snapshot;
+  return (await fetchTrust(env('ENGISCROLLS_STATE'), await pinnedRoot())).snapshot;
 };
 
 const [command, ...args] = process.argv.slice(2);

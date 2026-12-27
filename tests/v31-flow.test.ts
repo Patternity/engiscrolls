@@ -56,12 +56,12 @@ test('3.1: external authors are certified, delivered, discovered and consumed wi
     let trust!: TrustSnapshot2;
     const publishTrust = async () => {
       trust = { ...content, sequence: ++sequence, generatedAt: new Date(Date.now() - 1000).toISOString(), expiresAt: new Date(Date.now() + 6 * 86400_000).toISOString() } as TrustSnapshot2;
-      sim.files.set('/patternity-certifier/engiscrolls-trust/main/v31-snapshot.json', trustEnvelope(trust, await snapshotKey.sign(trustBytes(trust)), delegationEnvelope));
+      sim.files.set('/Patternity/engiscrolls-trust/main/v31-snapshot.json', trustEnvelope(trust, await snapshotKey.sign(trustBytes(trust)), delegationEnvelope));
       resetSiteCache();
     };
     await publishTrust();
     const rootPin: TrustRoot = { fingerprint: root.fingerprint, publicKey: root.publicKey, minimumSequence: 1,
-      snapshotUrl: 'https://raw.githubusercontent.com/patternity-certifier/engiscrolls-trust/main/v31-snapshot.json' };
+      snapshotUrl: 'https://raw.githubusercontent.com/Patternity/engiscrolls-trust/main/v31-snapshot.json' };
     site31.root = rootPin;
 
     // GitHub: the platform intake, an App, and authors who never interacted with Patternity before.

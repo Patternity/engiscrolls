@@ -3,7 +3,7 @@ import { PackageStore } from './store';
 import { privateDirectory, readPrivateFile, withLock, writePrivateFile } from './state';
 import { api, packageFromArchive, request } from './http';
 import {
-  certificatePath, checkTrustUpdate, sha256, timestamp, verifyCertificate, verifyTrust, type TrustRoot, type TrustSnapshot2,
+  certificatePath, checkTrustUpdate, sha256, snapshotUrls, timestamp, verifyCertificate, verifyTrust, type TrustRoot, type TrustSnapshot2,
 } from '../../src/v31/core';
 
 /** Stores the last authenticated Trust 2 snapshot; refuses rollback and dropped revocations. */
@@ -25,6 +25,23 @@ export async function acceptTrust(home: string, root: TrustRoot, proposed?: stri
   });
 }
 
+/**
+ * Fresh trust from the first location that yields an acceptable snapshot.
+ * Every candidate goes through acceptTrust, so a stale or foreign location can
+ * neither roll back the stored sequence nor drop a revocation.
+ */
+export async function fetchTrust(home: string, root: TrustRoot, now = Date.now()) {
+  let failure: unknown;
+  for (const url of snapshotUrls(root)) {
+    try {
+      return await acceptTrust(home, root, (await request(url, { max: 1024 * 1024 })).bytes.toString('utf8'), now);
+    } catch (error) {
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
 const rootKey = async (packageRoot: string) => packageRoot === '.' ? 'root' : 'r' + (await sha256(packageRoot)).slice(0, 16);
 
 /**
@@ -39,7 +56,7 @@ export async function consume(input: {
   const now = input.now ?? Date.now();
   const store = new PackageStore(input.home);
   const trust = input.offline ? await acceptTrust(input.home, input.root, undefined, now)
-    : await acceptTrust(input.home, input.root, (await request(input.root.snapshotUrl, { max: 1024 * 1024 })).bytes.toString('utf8'), now);
+    : await fetchTrust(input.home, input.root, now);
   const key = await rootKey(input.packageRoot);
   const stateDirectory = join(input.home, 'state', 'v31', String(input.repositoryId), key);
   await privateDirectory(stateDirectory);

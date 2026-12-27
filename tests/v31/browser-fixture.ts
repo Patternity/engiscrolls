@@ -95,7 +95,9 @@ export function fixtureIndex(data: GitHubFixture, change: (entry: IndexEntry, in
 const cors = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After' };
 
 /** Serves GitHub Search, REST and raw content for the fixture, plus one candidate without a certificate. */
-export async function serveGitHub(page: Page, data: GitHubFixture, options: { searchStatus?: number; tamper?: string; index?: CatalogIndex } = {}) {
+export async function serveGitHub(page: Page, data: GitHubFixture, options: { searchStatus?: number; tamper?: string; index?: CatalogIndex;
+  /** Owner of a trust location that does not exist (yet), so the next pinned location must serve. */
+  missingTrustOwner?: string } = {}) {
   const requests: string[] = [];
   page.on('request', request => requests.push(request.url()));
   const repo = (id: number, name: string, stars: number, createdAt = '2026-01-01T00:00:00Z') => ({ id, full_name: `author/${name}`,
@@ -129,7 +131,7 @@ export async function serveGitHub(page: Page, data: GitHubFixture, options: { se
   await page.route('https://raw.githubusercontent.com/**', async route => {
     const path = new URL(route.request().url()).pathname;
     let body: string | undefined;
-    if (path.endsWith('/v31-snapshot.json')) body = data.trustText;
+    if (path.endsWith('/v31-snapshot.json') && !(options.missingTrustOwner && path.startsWith(`/${options.missingTrustOwner}/`))) body = data.trustText;
     for (const item of data.certified) {
       const prefix = `/author/${item.scroll.repo}/`;
       if (!path.startsWith(prefix)) continue;
