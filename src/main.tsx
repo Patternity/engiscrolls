@@ -66,7 +66,7 @@ function Home() {
     <section className="home-guide" aria-label="Using EngiScrolls">
       <article><span className="eyebrow">The artifact</span><h2>One task, a complete brief</h2><p>A scroll captures the objective, scope, method and acceptance criteria for a specific engineering task.</p></article>
       <article><span className="eyebrow">In your workspace</span><h2>Bring your own agent</h2><p>Review the scroll, copy it for your agent or open its certified source, then work with your own inputs and permissions.</p></article>
-      <article><span className="eyebrow">The publication process</span><h2>Every revision is deliberate</h2><p>Authors own the source and sign each revision. Automated validation checks that exact commit and delivers its certificate to the author’s repository as one pull request.</p><a href={contribution}>Read the certification guide →</a></article>
+      <article><span className="eyebrow">The publication process</span><h2>Every revision is deliberate</h2><p>Authors own the source and request each revision explicitly. Automated validation checks that exact commit and delivers its certificate to the author’s repository as one pull request.</p><a href={contribution}>Read the certification guide →</a></article>
     </section>
   </>;
 }
@@ -189,7 +189,7 @@ function CatalogPage({ catalog, retry, more, verify, filters, setFilters, restor
     {visible.length > resultLimit && <button className="button catalog-more" onClick={() => setResultLimit(limit => limit + 60)}>Show more results</button>}
     {catalog.hasMore && !loading && !catalog.loadingMore && <button className="button catalog-more" onClick={more}>Check more GitHub candidates</button>}
     {!loading && <p className="muted catalog-progress">{catalogProgress(catalog)}
-      Automated Validation checked the signed source, files, schemas, limits and policy. No person reviewed it; it does not establish correctness, safety or authorship.</p>}
+      Automated Validation checked the source revision, files, schemas, limits and policy. No person reviewed it; it does not establish correctness, safety or authorship.</p>}
       </section>
     </div>
   </>;
@@ -268,8 +268,8 @@ function About() {
   return <>
     <PageHeading label="Patternity">About EngiScrolls</PageHeading>
     <div className="panel document"><p>EngiScrolls makes reusable engineering knowledge discoverable and inspectable by people and AI coding agents.</p>
-      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Each certified revision is a commit signed by
-        its author. Automated validation checks it and delivers a certificate to the author’s repository as one pull request, which the author decides to merge.
+      <h2>Ownership and moderation</h2><p>Authors publish in their own repositories and keep control of their work. Each certified revision is an exact commit that
+        the repository’s owner or an administrator requested; a signature by the author is recorded when present. Automated validation checks it and delivers a certificate to the author’s repository as one pull request, which the author decides to merge.
         No maintainer approves publication and there is no central registry. Moderators act only by exception: they can reject a request, revoke a certificate
         or suspend a repository through the signed public trust snapshot.</p>
       <h2>Open source</h2><p>The EngiScrolls software, specification and templates are available under the MIT license. Each scroll declares its own license.</p>

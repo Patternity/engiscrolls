@@ -18,6 +18,8 @@ export const head = 'b'.repeat(40);
 export interface FixtureScroll {
   id: number; repo: string; name: string; audience?: 'general' | 'agent-only'; stars?: number; createdAt?: string;
   manifest?: Record<string, unknown>; files?: Record<string, string>; operatingSystems?: string[]; warnings?: string[];
+  /** 3.3: certify without an author signature. */
+  policy?: 'automated-v2';
 }
 
 export const defaultScrolls: FixtureScroll[] = [
@@ -65,9 +67,10 @@ export async function githubFixture(scrolls: FixtureScroll[] = defaultScrolls) {
       .sort((a, b) => a.path < b.path ? -1 : 1)));
     const revision = hash('revision ' + scroll.name).slice(0, 40);
     const payload: CertificatePayload = { format: 'engiscroll-certificate', version: 2, certificateId: hash(scroll.name).slice(0, 32), issuer: 'auto',
-      issuedAt: new Date(now - 1000 - index * 10_000).toISOString(), policy: 'automated-v1', decision: 'automated', level: 'automated-validation',
+      issuedAt: new Date(now - 1000 - index * 10_000).toISOString(), policy: scroll.policy ?? 'automated-v1', decision: 'automated', level: 'automated-validation',
       repositoryId: scroll.id, ownerId: 900, packageRoot: '.', revision, scrollId: scroll.name, release: '1.0.0', manifestVersion: '2.1.0',
-      manifestSha256: hash(manifest), inventorySha256: hash(inventory), audience, authorship, requesterId: 900, signerId: 900, warnings: scroll.warnings ?? [] };
+      manifestSha256: hash(manifest), inventorySha256: hash(inventory), audience, authorship, requesterId: 900, ...(!scroll.policy && { signerId: 900 }),
+      warnings: scroll.warnings ?? [] };
     const text = encodeEnvelope(payload, await issuer.sign(payloadBytes(payload)), Buffer.from(manifest), inventory);
     return { scroll, payload, text, files, revision };
   }));

@@ -55,9 +55,10 @@ const prBody = (payload: CertificatePayload, fullName: string) => [
   `- Certified author revision: \`${payload.revision}\``,
   `- Package root: \`${payload.packageRoot}\``,
   `- Inventory SHA-256: \`${payload.inventorySha256}\``,
+  `- Source authorization: ${payload.signerId ? 'the revision is signed with an OpenPGP key registered on the requester\'s GitHub account' : 'an authorized request named this exact revision on the default branch; no author signature is recorded'}`,
   `- Level: **Automated Validation** (policy ${payload.policy})${payload.warnings.length ? `; screening notes: ${payload.warnings.join(', ')}` : ''}`,
   '',
-  'Automated Validation confirms the signed source, required files, schemas, limits and policy. It does not establish correctness, safety or authorship, and no EngiScrolls maintainer reviewed it.',
+  'Automated Validation confirms the source revision, required files, schemas, limits and policy. It does not establish correctness, safety or authorship, and no EngiScrolls maintainer reviewed it.',
   '',
   `The certificate becomes discoverable after you merge this pull request into the default branch of ${fullName} and the repository has the \`engiscroll\` topic. Merging follows your repository's own rules. Clients always fetch the files of the certified revision, not of this branch.`,
 ].join('\n');

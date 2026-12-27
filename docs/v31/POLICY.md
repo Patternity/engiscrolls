@@ -1,14 +1,29 @@
 # EngiScrolls 3.1 certification policy and moderation
 
-## Policy `automated-v1`
+## Policies `automated-v1` and `automated-v2`
+
+Both policies run the same checks. They differ only in what authorized the
+source commit, and each certificate names the policy it met:
+
+- `automated-v1`: the commit carries an OpenPGP signature of the requester,
+  made with a key registered on the requester's GitHub account. The
+  certificate records the signer (`signerId`). Certificates of 3.1 and 3.2 all
+  use this policy.
+- `automated-v2` (since 3.3): the commit has no such signature. The authorized
+  request alone names the exact commit, and the certificate records no signer.
+
+The intake applies `automated-v1` whenever the signature verifies, so signing
+remains a way to record provenance. Unsigned commits, commits made through
+the GitHub web editor or API and merge commits made by GitHub are all
+accepted.
 
 ### Results
 
 | Result | Meaning | Repository write | Author action |
 | --- | --- | --- | --- |
 | `delivered` | Certificate issued; one pull request opened | One branch, one file, one PR | Merge the PR |
-| `exists` / `published` / `certified` | Same revision already has an open or merged pull request, or its certificate is already on the default branch | None | None |
-| `invalid` | A requirement failed. The reply names the code and the fix | None | Fix, sign a new commit, request again |
+| `exists` / `published` / `certified` | Same revision already has an open or merged pull request, or its certificate is already on the default branch. `certified` with `already-certified`: the commit already holds a certificate for exactly these files, for example the merge of a certificate pull request | None | None, or change the package and bump the version |
+| `invalid` | A requirement failed. The reply names the code and the fix | None | Fix, push a new commit, request again |
 | `unauthorized` | Requester is not the owner or a repository administrator | None | Ask an administrator |
 | `denied` | Active moderation restriction | None | Appeal publicly |
 | `retry` | Temporary GitHub problem or archive mismatch | None | Post the same command again |
@@ -21,9 +36,14 @@
 
 - The repository is public and keeps its numeric repository ID and owner ID.
 - The repository is not archived or disabled.
-- A is OpenPGP-signed by the requester with a key registered on GitHub.
+- A is part of the history of the default branch. GitHub serves commits of
+  other repositories in the fork network under any repository name; this
+  check keeps them out.
 - The requester is the owner or a repository administrator, checked twice:
-  before signing and right before the first write.
+  before signing and right before the first write. The request comment names
+  the exact commit and is the authorization.
+- Files that are already covered by a revoked or suspended certificate are
+  not certified again from a commit that holds that certificate.
 - No symlinks, submodules or special files in the package.
 - The archive bytes match the tree.
 - `validatePackage` passes: schemas, entrypoints, sizes, file counts and text

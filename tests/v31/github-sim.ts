@@ -9,7 +9,7 @@ import { blobId } from '../../scripts/github';
  * GitHub App installation tokens and one intake Issue. Every request is
  * recorded with its method and URL.
  */
-interface Commit { sha: string; tree: string; files: Map<string, Buffer>; modes: Map<string, string>; payload: string; signature: string | null }
+interface Commit { sha: string; tree: string; files: Map<string, Buffer>; modes: Map<string, string>; payload: string; signature: string | null; parents: string[] }
 interface Repo {
   id: number; name: string; ownerId: number; private: boolean; defaultBranch: string; topics: string[]; stars: number;
   branches: Map<string, string>; admins: Set<number>; writers: Set<number>; installation?: { id: number; appId: number };
@@ -60,16 +60,30 @@ export class GitHubSim {
       signature = await sign({ message: await createMessage({ binary: Buffer.from(payload) }), signingKeys: key, detached: true }) as string;
     }
     const sha = sha1(payload + (signature ?? ''));
-    this.commits.set(sha, { sha, tree, files: map, modes: new Map(Object.entries(modes)), payload, signature });
+    this.commits.set(sha, { sha, tree, files: map, modes: new Map(Object.entries(modes)), payload, signature, parents: parent ? [parent] : [] });
     repo.branches.set(branch, sha);
     return sha;
+  }
+
+  /** Every commit reachable from `sha`, including itself. */
+  history(sha: string) {
+    const seen = new Set<string>();
+    const queue = [sha];
+    while (queue.length) {
+      const next = queue.pop()!;
+      if (seen.has(next) || !this.commits.has(next)) continue;
+      seen.add(next);
+      queue.push(...this.commits.get(next)!.parents);
+    }
+    return seen;
   }
 
   merge(repo: Repo, number: number) {
     const pull = repo.pulls.find(item => item.number === number)!;
     const head = this.commits.get(repo.branches.get(pull.head)!)!;
     const sha = sha1(head.sha + 'merge');
-    this.commits.set(sha, { ...head, sha });
+    // A merge commit made by GitHub: the head's files, both parents, no author signature.
+    this.commits.set(sha, { ...head, sha, signature: null, parents: [repo.branches.get(pull.base)!, head.sha] });
     repo.branches.set(pull.base, sha);
     Object.assign(pull, { state: 'closed', merged_at: new Date().toISOString() });
   }
@@ -277,12 +291,15 @@ export class GitHubSim {
       const bytes = commit?.files.get(file);
       return bytes ? ok({ sha: blobId(bytes), content: bytes.toString('base64'), encoding: 'base64' }) : missing();
     }
-    if ((m = /^\/compare\/([^.]+)\.\.\.(.+)$/.exec(rest))) {
-      const base = this.commits.get(repo.branches.get(m[1]) ?? m[1]);
-      const head = this.commits.get(repo.branches.get(decodeURIComponent(m[2])) ?? m[2]);
+    if ((m = /^\/compare\/(.+?)\.\.\.(.+)$/.exec(rest))) {
+      const [baseRef, headRef] = [decodeURIComponent(m[1]), decodeURIComponent(m[2])];
+      const base = this.commits.get(repo.branches.get(baseRef) ?? baseRef);
+      const head = this.commits.get(repo.branches.get(headRef) ?? headRef);
       if (!base || !head) return missing();
       const names = new Set([...base.files.keys(), ...head.files.keys()]);
-      return ok({ files: [...names].filter(name => !base.files.get(name)?.equals(head.files.get(name) ?? Buffer.alloc(0)) ||
+      const status = base.sha === head.sha ? 'identical' : this.history(base.sha).has(head.sha) ? 'behind'
+        : this.history(head.sha).has(base.sha) ? 'ahead' : 'diverged';
+      return ok({ status, files: [...names].filter(name => !base.files.get(name)?.equals(head.files.get(name) ?? Buffer.alloc(0)) ||
         !head.files.has(name)).map(filename => ({ filename })) });
     }
     if (rest === '/pulls' && method === 'POST') {

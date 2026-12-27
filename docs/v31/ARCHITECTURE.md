@@ -3,8 +3,10 @@
 Status: in production since 2026-12-22. It replaced the registry and the 3.0
 certification design, which were removed. Since 3.2, the catalog discovers
 packages through a public issuance log and a derived catalog index, with
-GitHub Search as the fallback: see `docs/v32/ARCHITECTURE.md`. Everything
-else in this document still applies.
+GitHub Search as the fallback: see `docs/v32/ARCHITECTURE.md`. Since 3.3, the
+author's commit signature is optional and the authorized request alone names
+the commit (policy `automated-v2`): see `docs/v33/ARCHITECTURE.md`.
+Everything else in this document still applies.
 
 ## Principle
 
@@ -21,7 +23,8 @@ per-repository Issue, installation enumeration or waiting window.
 
 ## Flow
 
-1. The author signs commit **A** (`git commit -S`) on the default branch.
+1. The author commits **A** on the default branch. Since 3.3, signing it
+   (`git commit -S`) is optional.
 2. Submit resolves the repository by URL and shows the exact command
    `/certify OWNER/REPO A ROOT REPOSITORY_ID OWNER_ID`. The author posts it
    once as a comment in the single intake Issue of `Patternity/engiscrolls`.
@@ -63,8 +66,10 @@ trace except a short-lived status reply.
 Inputs come only from GitHub's API for the numeric repository ID:
 
 - **Repository:** public, not archived or disabled, owner ID unchanged.
-- **Commit:** A exists, and its OpenPGP signature verifies against a key
-  registered on the requester's GitHub account.
+- **Commit:** A is part of the default branch history. Under
+  `automated-v1`, its OpenPGP signature verifies against a key registered on
+  the requester's GitHub account. Since 3.3, a commit without such a signature
+  is certified under `automated-v2`, which records no signer.
 - **Tree:** the recursive tree is not truncated. The package contains no
   symlinks, submodules or special modes.
 - **Archive:** one codeload zip of A. Every package entry's git blob ID must
@@ -100,7 +105,7 @@ The payload binds the following fields (schema in
 - `manifestSha256` and `inventorySha256`;
 - `issuer`, `issuedAt` and `certificateId`;
 - `policy`, `decision: automated` and `level: automated-validation`;
-- `requesterId`, `signerId` and `warnings`.
+- `requesterId`, `signerId` (only under `automated-v1`) and `warnings`.
 
 Verifiers recompute both hashes. They reject a manifest that disagrees with
 the payload, a non-canonical inventory, case-colliding paths and an inventory

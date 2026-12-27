@@ -52,6 +52,7 @@ test('scroll page reads every document from the certified revision and refuses a
   const certificate = page.getByRole('region', { name: 'Certificate' });
   await expect(certificate).toContainText(data.certified[0].revision);
   await expect(certificate).toContainText('Automated Validation');
+  await expect(certificate).toContainText('Revision signed by the requester');
   await expect(page.getByRole('link', { name: 'Download Source' })).toHaveAttribute('href', `https://codeload.github.com/author/config-check/zip/${data.certified[0].revision}`);
   // Agent Only scrolls open in Agent Mode only.
   await page.goto('./#/s/502');
@@ -60,6 +61,16 @@ test('scroll page reads every document from the certified revision and refuses a
   await expect(page.getByRole('heading', { name: 'ngscroll-helper title' })).toBeVisible();
   await page.goto('./#/s/9999');
   await expect(page.getByRole('heading', { name: 'EngiScroll not found' })).toBeVisible();
+});
+
+test('a certificate without an author signature says what authorized the source (3.3)', async ({ page }) => {
+  const data = await githubFixture([{ id: 503, repo: 'field-notes', name: 'field-notes', stars: 1, policy: 'automated-v2' }]);
+  await serveGitHub(page, data);
+  await page.goto('./#/s/503');
+  const certificate = page.getByRole('region', { name: 'Certificate' });
+  await expect(certificate).toContainText('Exact revision named in an authorized request (no author signature)');
+  await expect(certificate).toContainText('policy automated-v2');
+  await expect(certificate).not.toContainText('signed by the requester');
 });
 
 test('Submit shows the exact commit and command, and Search limits degrade honestly', async ({ page, context }) => {
