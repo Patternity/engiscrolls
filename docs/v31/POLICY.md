@@ -72,7 +72,7 @@ the same run.
 | `suspend` | Repository ID, optionally root or revision; `issuance` and/or `display` | Temporary; blocks new certificates and/or hides and refuses existing ones | Same |
 | `unsuspend` | A suspension ID | Lifts the suspension; never restores a revoked certificate | Same |
 
-Examples (`gh workflow run moderate.yml -R patternity-certifier/engiscrolls-trust -f change='...'`):
+Examples (`gh workflow run moderate.yml -R Patternity/engiscrolls-trust -f change='...'`; before the 3.3 transfer of the trust repository, use its previous location):
 
 ```json
 {"action":"reject","requestId":"2876543210","hours":24,"reason":"Spam request"}

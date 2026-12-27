@@ -63,6 +63,16 @@ test('scroll page reads every document from the certified revision and refuses a
   await expect(page.getByRole('heading', { name: 'EngiScroll not found' })).toBeVisible();
 });
 
+test('the site falls back to the next pinned trust location while the first does not exist (3.3)', async ({ page }) => {
+  const data = await githubFixture();
+  const requests = await serveGitHub(page, data, { missingTrustOwner: 'Patternity' });
+  await page.goto('./#/s/501');
+  await expect(page.getByRole('heading', { name: 'config-check title', level: 1 })).toBeVisible();
+  const trust = requests.filter(url => url.endsWith('/v31-snapshot.json'));
+  expect(trust[0]).toContain('/Patternity/engiscrolls-trust/');
+  expect(trust.length).toBe(2);
+});
+
 test('a certificate without an author signature says what authorized the source (3.3)', async ({ page }) => {
   const data = await githubFixture([{ id: 503, repo: 'field-notes', name: 'field-notes', stars: 1, policy: 'automated-v2' }]);
   await serveGitHub(page, data);

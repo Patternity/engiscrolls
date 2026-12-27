@@ -1,8 +1,8 @@
 import { appendFile, mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptTrust } from '../v31/consume';
-import { api, request } from '../v31/http';
+import { fetchTrust } from '../v31/consume';
+import { api } from '../v31/http';
 import type { TrustRoot } from '../../src/v31/core';
 import { searchPage, verifyAll, type Card } from '../../src/v31/site';
 import { catalogLimit, checkCatalog, formatLogLine, logEntry, parseLog, type CatalogIndex, type LogEntry } from '../../src/v32/catalog-index';
@@ -13,7 +13,7 @@ const pinnedRoot = async (): Promise<TrustRoot> => JSON.parse(await readFile(new
 const freshTrust = async () => {
   const root = await pinnedRoot();
   const home = process.env.ENGISCROLLS_STATE ?? await mkdtemp(join(tmpdir(), 'engiscrolls-index-'));
-  return (await acceptTrust(home, root, (await request(root.snapshotUrl, { max: 1024 * 1024 })).bytes.toString('utf8'))).snapshot;
+  return (await fetchTrust(home, root)).snapshot;
 };
 
 /** Every `*.jsonl` file of the log directory; invalid lines are counted and left out. */
