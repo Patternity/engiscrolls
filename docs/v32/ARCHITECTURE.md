@@ -49,7 +49,7 @@ zero permanent records per scroll.
 The following stay as in 3.1:
 
 - Certificate 2 and Trust Snapshot 2;
-- the intake and policy `automated-v1`;
+- the intake and its policies (`automated-v1`, and since 3.3 `automated-v2`);
 - delivery by pull request;
 - direct pages (`#/s/<repositoryId>`), Copy for Agent and the agent client;
 - the package formats.

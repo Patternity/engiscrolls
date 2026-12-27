@@ -7,6 +7,15 @@ export const certificateDomain = 'EngiScroll Certificate 2\n';
 export const trustDomain = 'EngiScroll Trust Snapshot 2\n';
 export const delegationDomain = 'EngiScroll Trust Delegation 1\n';
 export const policyVersion = 'automated-v1';
+/**
+ * `automated-v1`: the source commit carries an OpenPGP signature of the
+ * requester (`signerId`). `automated-v2` (3.3): the same checks without an
+ * author signature; the authorized request names the exact commit, which must
+ * be on the default branch. The intake labels each certificate with the policy
+ * it met, so a signed request keeps producing a 3.1 certificate.
+ */
+export const policies = ['automated-v1', 'automated-v2'] as const;
+export type Policy = typeof policies[number];
 export const limits = { envelope: 128 * 1024, manifest: 32 * 1024, inventory: 64 * 1024, trust: 1024 * 1024 };
 
 export type Audience = 'general' | 'agent-only';
@@ -20,7 +29,7 @@ export interface CertificatePayload {
   certificateId: string;
   issuer: string;
   issuedAt: string;
-  policy: typeof policyVersion;
+  policy: Policy;
   decision: 'automated';
   level: 'automated-validation';
   repositoryId: number;
@@ -35,7 +44,8 @@ export interface CertificatePayload {
   audience: Audience;
   authorship: Authorship;
   requesterId: number;
-  signerId: number;
+  /** OpenPGP signer of A, verified against the requester's registered keys. Present exactly under `automated-v1`. */
+  signerId?: number;
   warnings: string[];
 }
 
@@ -137,14 +147,15 @@ function exactKeys(value: object, keys: string[]) { return Object.keys(value).so
 
 export function checkPayload(payload: unknown): asserts payload is CertificatePayload {
   const p = payload as CertificatePayload;
-  ensure(p && typeof p === 'object' && exactKeys(p, ['format', 'version', 'certificateId', 'issuer', 'issuedAt', 'policy', 'decision',
+  ensure(p && typeof p === 'object' && policies.includes(p.policy) && p.format === 'engiscroll-certificate' && p.version === 2 &&
+    p.decision === 'automated' && p.level === 'automated-validation', 'Unsupported certificate version, policy or level');
+  // The signer is part of automated-v1 and absent from automated-v2, so the policy alone tells how the source was authorized.
+  ensure(exactKeys(p, ['format', 'version', 'certificateId', 'issuer', 'issuedAt', 'policy', 'decision',
     'level', 'repositoryId', 'ownerId', 'packageRoot', 'revision', 'scrollId', 'release', 'manifestVersion', 'manifestSha256',
-    'inventorySha256', 'audience', 'authorship', 'requesterId', 'signerId', 'warnings']), 'Unexpected certificate fields');
-  ensure(p.format === 'engiscroll-certificate' && p.version === 2 && p.policy === policyVersion && p.decision === 'automated' &&
-    p.level === 'automated-validation', 'Unsupported certificate version, policy or level');
+    'inventorySha256', 'audience', 'authorship', 'requesterId', ...(p.policy === 'automated-v1' ? ['signerId'] : []), 'warnings']), 'Unexpected certificate fields');
   ensure(/^[a-f0-9]{32}$/.test(p.certificateId) && /^[a-z0-9-]{1,64}$/.test(p.issuer), 'Invalid certificate or issuer ID');
   timestamp(p.issuedAt);
-  ensure([p.repositoryId, p.ownerId, p.requesterId, p.signerId].every(id), 'Invalid numeric identity');
+  ensure([p.repositoryId, p.ownerId, p.requesterId, ...(p.policy === 'automated-v1' ? [p.signerId] : [])].every(id), 'Invalid numeric identity');
   ensure(validRoot(p.packageRoot) && sha1.test(p.revision), 'Invalid package root or revision');
   ensure(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(p.scrollId) && p.scrollId.length <= 64, 'Invalid scroll ID');
   ensure(/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)([-+][0-9A-Za-z.+-]+)?$/.test(p.release) && p.release.length <= 100, 'Invalid release');
@@ -372,6 +383,7 @@ export function parseCommand(body: string): CertificationRequest | undefined {
   return id(request.repositoryId) && id(request.ownerId) ? request : undefined;
 }
 
+/** One operation per repository, root and revision, whichever policy the certificate carries; the suffix is fixed. */
 export const businessKey = (request: Pick<CertificationRequest, 'repositoryId' | 'packageRoot' | 'revision'>) =>
   `${request.repositoryId}:${request.packageRoot}:${request.revision}:${policyVersion}`;
 

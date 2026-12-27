@@ -146,6 +146,7 @@ export function CertificatePanel({ card }: { card: Card }) {
   const manifest = card.verified.manifest as { evidence?: { path: string; level: string }[] };
   return <section className="panel publication-evidence" aria-labelledby="publication-evidence"><h2 id="publication-evidence">Certificate</h2><dl>
     <dt>Certified revision</dt><dd><a href={links.commit}><code>{payload.revision}</code></a></dd>
+    <dt>Source authorization</dt><dd>{payload.signerId ? 'Revision signed by the requester (OpenPGP key registered on GitHub)' : 'Exact revision named in an authorized request (no author signature)'}</dd>
     <dt>Level</dt><dd>Automated Validation · policy {payload.policy}</dd>
     <dt>Issued</dt><dd><time dateTime={payload.issuedAt}>{payload.issuedAt.slice(0, 10)}</time> by {payload.issuer}</dd>
     <dt>Specification</dt><dd>{payload.manifestVersion} · Package validation passed</dd>
@@ -156,6 +157,6 @@ export function CertificatePanel({ card }: { card: Card }) {
     {manifest.evidence?.map(item => <div key={item.path} className="definition"><dt>Author evidence</dt>
       <dd><a href={links.blob(item.path)}>{item.level}</a></dd></div>)}
   </dl>
-  <p className="muted">Automated Validation checked the signed source, files, schemas, limits and policy. No person reviewed it; it does not establish correctness, safety or authorship.</p>
+  <p className="muted">Automated Validation checked the source revision, files, schemas, limits and policy. No person reviewed it; it does not establish correctness, safety or authorship.</p>
   </section>;
 }

@@ -112,6 +112,7 @@ repository history.
   confirm them.
 - Only OpenPGP-signed commits are accepted, as before. SSH-signed commits and
   commits signed by GitHub's web flow are rejected with a fix message.
+  (Superseded in 3.3: the signature is optional; see `docs/v33/ARCHITECTURE.md`.)
 - A fresh client cannot detect a downgrade to an older, unrevoked
   certificate. Revoke a version when a downgrade would matter.
 - Search ranking uses GitHub stars, and topic spam increases raw requests

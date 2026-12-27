@@ -113,6 +113,7 @@ test('3.1: external authors are certified, delivered, discovered and consumed wi
     const first = await request(alice, 'https://github.com/alice/config-check');
     assert.equal(first.submission.revision, a1);
     assert.equal(first.delivery?.state, 'delivered');
+    assert.deepEqual([first.payload!.policy, first.payload!.signerId], ['automated-v1', 9001], 'a signed request keeps the 3.1 certificate');
     assert.equal(general.pulls.length, 1);
     const diff = await (await sim.fetch(`https://api.github.com/repos/alice/config-check/compare/main...${general.pulls[0].head}`)).json() as { files: { filename: string }[] };
     assert.deepEqual(diff.files.map(file => file.filename), ['ENGISCROLL.cert.json']);

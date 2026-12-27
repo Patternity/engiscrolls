@@ -4,9 +4,10 @@ import { sha256, validatePackage } from '../validate-package';
 import { checkAuthorship } from './authorship';
 import { screenPackage } from './screening';
 import { verifyCommit } from '../verify-signatures';
-import { api, HttpFailure, packageFromArchive } from './http';
+import { api, HttpFailure, packageFromArchive, request as fetchRaw } from './http';
 import {
-  inventoryBytes, policyVersion, restrictions, type CertificatePayload, type CertificationRequest, type TrustSnapshot2,
+  certificateFile, certificatePath, inventoryBytes, restrictions, verifyCertificate,
+  type CertificatePayload, type CertificationRequest, type TrustSnapshot2,
 } from '../../src/v31/core';
 
 /** Screening signals that stop issuance. All other signals are recorded as warnings in the certificate. */
@@ -17,17 +18,29 @@ export type Outcome =
   | { state: 'invalid'; code: string; message: string; fix: string }
   | { state: 'unauthorized'; code: string; message: string; fix: string }
   | { state: 'denied'; code: string; message: string; scope: string; appeal: string }
+  | { state: 'certified'; code: string; message: string; fix: string }
   | { state: 'retry'; code: string; message: string; retryAfter?: number };
 
 const invalid = (code: string, message: string, fix: string): Outcome => ({ state: 'invalid', code, message, fix });
 
-interface Repo { id: number; full_name: string; private: boolean; archived?: boolean; disabled?: boolean; owner: { id: number; login: string; type: string } }
+interface Repo {
+  id: number; full_name: string; private: boolean; archived?: boolean; disabled?: boolean; default_branch: string;
+  owner: { id: number; login: string; type: string };
+}
+
+// GitHub failures that must not turn a signed commit into an unsigned one.
+const transientSignatureFailure = /HTTP (?:403|429|5\d\d)|Network request failed|No response from/;
 
 /**
  * Automated decision for one request. Reads only public GitHub state and the
  * signed trust; never waits for a person. A transient failure is `retry`,
  * never approval. The signing stage calls this again instead of trusting an
  * earlier result.
+ *
+ * Authority comes from the request: an owner or administrator names the exact
+ * commit, which must be on the default branch. An OpenPGP signature of the
+ * requester is optional; when it verifies, the certificate records it under
+ * policy automated-v1, otherwise the certificate uses automated-v2.
  */
 export async function decide(input: {
   request: CertificationRequest; requestId: string; requester: { id: number; login: string };
@@ -64,14 +77,27 @@ export async function decide(input: {
       }
     }
 
-    // The source commit must carry a valid OpenPGP signature of the requester.
+    // The commit must be part of the default branch history. GitHub also serves
+    // commits of other repositories in the fork network under this name.
+    const offBranch = invalid('revision-not-on-default-branch', `The commit does not exist or is not part of the history of ${repo.default_branch}.`,
+      `Push or merge the commit into ${repo.default_branch} and request again.`);
+    const branch = encodeURIComponent(repo.default_branch).replace(/%2F/g, '/');
+    let comparison: { status: string };
+    try {
+      comparison = (await api(`/repos/${repo.full_name}/compare/${branch}...${request.revision}`, { token, max: 10_000_000 })).json();
+    } catch (error) {
+      if (error instanceof HttpFailure && error.kind === 'not-found') return offBranch;
+      throw error;
+    }
+    if (!['behind', 'identical'].includes(comparison.status)) return offBranch;
+
+    // Optional provenance: an OpenPGP signature of the requester. Its absence is not a failure.
+    let signed = true;
     try {
       await verifyCommit(`/repos/${repo.full_name}`, request.revision, requester.id);
     } catch (error) {
-      if (error instanceof Error && /HTTP 404/.test(error.message)) return invalid('revision-not-found', 'The commit does not exist in this repository.', 'Push the signed commit and request again.');
-      if (error instanceof Error && /HTTP (?:429|5\d\d)|Network failure/.test(error.message)) throw new HttpFailure('unavailable', 0, error.message);
-      return invalid('unsigned-revision', 'The commit is not signed with an OpenPGP key of the requester registered on GitHub.',
-        'Sign the commit with your registered key (git commit -S) and request the new SHA.');
+      if (error instanceof Error && transientSignatureFailure.test(error.message)) throw new HttpFailure('unavailable', 0, error.message);
+      signed = false;
     }
 
     // Git modes come from the tree; bytes come from one archive and must match the tree's blob IDs.
@@ -80,10 +106,11 @@ export async function decide(input: {
     if (tree.truncated) return invalid('repository-too-large', 'The repository tree is too large to inspect.', 'Place the package in a smaller repository.');
     const prefix = request.packageRoot === '.' ? '' : request.packageRoot + '/';
     const blobs = new Map<string, string>();
+    let heldCertificate = false;
     for (const item of tree.tree) {
       if (!item.path.startsWith(prefix) || item.type === 'tree') continue;
       const path = item.path.slice(prefix.length);
-      if (path === 'ENGISCROLL.cert.json') continue;
+      if (path === certificateFile) { heldCertificate = true; continue; }
       if (item.type !== 'blob' || !['100644', '100755'].includes(item.mode)) {
         return invalid('unsupported-file', `${path} is a symbolic link, submodule or special file.`, 'Replace it with a regular file.');
       }
@@ -109,14 +136,32 @@ export async function decide(input: {
     if (blocking.length) return invalid('screening-blocked', `Blocking screening signal: ${blocking.join(', ')}.`, 'Remove the flagged content or appeal publicly.');
     const manifest = files.get('scroll.json')!;
     const inventory = Buffer.from(inventoryBytes(pkg.inventory));
+    // A commit that already holds the certificate for exactly these files, such as the
+    // merge of a certificate pull request, needs no second certificate.
+    if (heldCertificate) {
+      // A transient read failure is retried; an unreadable or invalid file is simply replaced by the new certificate.
+      const text = await fetchRaw(`https://raw.githubusercontent.com/${repo.full_name}/${request.revision}/${certificatePath(request.packageRoot)}`, { max: 256 * 1024 })
+        .then(response => response.bytes.toString('utf8'), error => {
+          if (error instanceof HttpFailure && !['not-found', 'invalid'].includes(error.kind)) throw error;
+          return undefined;
+        });
+      const held = text === undefined ? undefined
+        : await verifyCertificate(text, { id: repo.id, ownerId: repo.owner.id }, trust, request.packageRoot, 'issuance', now).catch(() => undefined);
+      if (held && held.payload.inventorySha256 === sha256(inventory)) {
+        if (held.restrictions.length) return { state: 'denied', code: held.restrictions[0].kind, message: `These package files are covered by a restricted certificate (${held.restrictions[0].detail}).`,
+          scope: `repository ${repo.id}, package root ${request.packageRoot}`, appeal: 'Open a public issue in Patternity/engiscrolls describing the correction.' };
+        return { state: 'certified', code: 'already-certified', message: `These package files are already certified as ${held.payload.scrollId} ${held.payload.release} (revision ${held.payload.revision}).`,
+          fix: 'Change the package and bump the version in scroll.json before requesting again.' };
+      }
+    }
     const payload: CertificatePayload = {
       format: 'engiscroll-certificate', version: 2, certificateId: randomBytes(16).toString('hex'), issuer: input.issuer,
-      issuedAt: new Date(now).toISOString(), policy: policyVersion, decision: 'automated', level: 'automated-validation',
+      issuedAt: new Date(now).toISOString(), policy: signed ? 'automated-v1' : 'automated-v2', decision: 'automated', level: 'automated-validation',
       repositoryId: repo.id, ownerId: repo.owner.id, packageRoot: request.packageRoot, revision: request.revision,
       scrollId: pkg.manifest.id, release: pkg.manifest.version, manifestVersion: pkg.manifest.schemaVersion,
       manifestSha256: sha256(manifest), inventorySha256: sha256(inventory),
       audience: pkg.manifest.audience ?? 'general', authorship: pkg.manifest.authorship ?? 'human',
-      requesterId: requester.id, signerId: requester.id, warnings: signals.filter(signal => !blockingSignals.has(signal)).sort(),
+      requesterId: requester.id, ...(signed && { signerId: requester.id }), warnings: signals.filter(signal => !blockingSignals.has(signal)).sort(),
     };
     return { state: 'issue', payload, manifest, inventory, fullName: repo.full_name };
   } catch (error) {

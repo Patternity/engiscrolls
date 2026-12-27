@@ -14,7 +14,7 @@ export function AgentHome() {
   return <section className="terminal-welcome">
     <pre aria-hidden="true">{'┌──╖  ┌──┐\n│  ╟──┘  │\n│  ╟──┐  │\n└──╜  └──┘'}</pre>
     <div><p className="terminal-kicker">Patternity / open certification</p><h1>EngiScrolls <span className="terminal-cursor" aria-hidden="true">▌</span></h1>
-      <p>Browse signed engineering knowledge, inspect a revision, and pass it to your agent.</p>
+      <p>Browse certified engineering knowledge, inspect a revision, and pass it to your agent.</p>
       <a className="button primary" href="#/catalog">Open catalog →</a></div>
   </section>;
 }

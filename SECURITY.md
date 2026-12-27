@@ -5,7 +5,7 @@ Use [private vulnerability reporting](https://github.com/Patternity/engiscrolls/
 Scrolls are hostile data. The platform never executes them. The trust model is as follows.
 
 **Certification.** The issuer signs only what trusted CI verified for the exact commit:
-- the requester's OpenPGP signature, and the requester's owner or administrator role, checked again before any write;
+- the requester's owner or administrator role, checked again before any write. The request names the exact commit, which must be on the default branch. An OpenPGP signature of the requester is optional; when it verifies, the certificate records it (policy `automated-v1`), otherwise the certificate carries no signer (policy `automated-v2`);
 - the Git tree, with no symlinks or submodules;
 - one source archive whose blobs match the tree;
 - package validation;

@@ -8,9 +8,9 @@ An EngiScroll is a source-only package: a standard Agent Skill, a methodology, r
 
 ## Publish
 
-1. Sign a commit (`git commit -S`) with an OpenPGP key registered on your GitHub account.
+1. Commit the package to the default branch of your public repository. Local git, the GitHub web editor and an AI agent's GitHub connector all work. A signature with an OpenPGP key registered on your GitHub account is optional; when present, the certificate records it.
 2. Add the `engiscroll` topic to the repository.
-3. Open **Submit** on the site and post the command it shows in the certification intake Issue.
+3. Open **Submit** on the site and post the command it shows in the certification intake Issue, as the repository owner or an administrator. That comment authorizes the exact commit.
 
 The first time, install the [EngiScrolls Certification GitHub App](https://github.com/apps/engiscrolls-certification) for the repository. Automated CI checks the request and the App opens one pull request with `ENGISCROLL.cert.json`. Merge it and the scroll appears in the catalog. No maintainer approves publication and there is no central registry. See the [policy](docs/v31/POLICY.md) and [EngiScroll Onboarding](https://engiscrolls.dev/#/s/1496461643).
 
@@ -24,7 +24,7 @@ Pick a scroll in the catalog and select **Copy for Agent**. The copied text pins
 npx tsx scripts/v31/cli.ts consume REPOSITORY_ID PACKAGE_ROOT CERTIFICATE_COMMIT CERTIFICATE_SHA256
 ```
 
-Automated Validation checks the signed source, files, schemas, limits and policy. No person reviews it, and it does not establish correctness, safety or authorship. Review the requirements and authorize operations separately.
+Automated Validation checks the source revision, files, schemas, limits and policy. No person reviews it, and it does not establish correctness, safety or authorship. Review the requirements and authorize operations separately.
 
 ## Develop
 
