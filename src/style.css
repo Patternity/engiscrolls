@@ -234,7 +234,7 @@ footer a { color: #fff; font-weight: 500 }
 
 body { overflow-x: clip }
 .engineering-grid::before { z-index: -2 }
-.engineering-grid::after {
+.engineering-grid::after, .grid-layer {
   content: "";
   position: absolute;
   inset-block: 0;
@@ -243,15 +243,20 @@ body { overflow-x: clip }
   transform: translateX(-50%);
   z-index: -1;
   pointer-events: none;
+  mask-image: radial-gradient(ellipse at 74% 44%, #000 14%, #000b 45%, transparent 90%);
+}
+.engineering-grid::after, .grid-layer i {
   background-image:
     linear-gradient(#52260716 1px, transparent 1px),
     linear-gradient(90deg, #52260716 1px, transparent 1px),
     linear-gradient(#52260720 1px, transparent 1px),
     linear-gradient(90deg, #52260720 1px, transparent 1px);
   background-size: 32px 32px, 32px 32px, 128px 128px, 128px 128px;
-  background-position: var(--grid-x, 0px) var(--grid-y, 0px);
-  mask-image: radial-gradient(ellipse at 74% 44%, #000 14%, #000b 45%, transparent 90%);
 }
+/* The moving grid: one cell larger than the block, it moves within a cell and starts over. */
+.grid-layer { overflow: hidden }
+.grid-layer i { position: absolute; inset: -128px 0 0 -128px; will-change: transform }
+.engineering-grid[data-grid-layer]::after { content: none }
 
 .blueprint::before {
   content: "";
@@ -273,7 +278,6 @@ body { overflow-x: clip }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .engineering-grid::after { background-position: 0 0 }
   .blueprint::before { animation: none; content: none }
   .diagram { transform: none }
 }
