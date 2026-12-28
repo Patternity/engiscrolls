@@ -1,5 +1,17 @@
 import { useEffect, useRef } from 'react';
 
+const FOLLOW_MS = 60;
+// Slower at first, so the grid does not jump to a mouse that has just come in.
+const ENTER_MS = 200;
+const ENTER_FADE_MS = 160;
+// The fastest glide after the mouse has left, in pixels a millisecond.
+const MAX_GLIDE = .04;
+// The grid repeats every 128px.
+const CELL = 128;
+
+const wrap = (value: number) => ((value % CELL) + CELL) % CELL;
+const limit = (value: number) => Math.min(Math.max(value, -MAX_GLIDE), MAX_GLIDE);
+
 export function useEngineeringGrid() {
   const surface = useRef<HTMLElement>(null);
 
@@ -22,12 +34,29 @@ export function useEngineeringGrid() {
     let followX = 0;
     let followY = 0;
     let drifting = false;
+    let inside = 0;
+    // The moving grid is a layer of its own: a transform repaints nothing, a background position
+    // repaints the whole block on every frame. The style sheet draws the still grid without it.
+    let layer: HTMLElement | undefined;
+    let lines: HTMLElement | undefined;
     let pointer: { x: number; y: number } | undefined;
+
+    function raise() {
+      if (layer) return;
+      layer = document.createElement('span');
+      layer.className = 'grid-layer';
+      layer.setAttribute('aria-hidden', 'true');
+      lines = document.createElement('i');
+      layer.append(lines);
+      element.append(layer);
+      element.dataset.gridLayer = '';
+    }
 
     function animate(time: number) {
       frame = 0;
       const elapsed = previousTime ? Math.min(time - previousTime, 50) : 16;
-      const followTime = 180;
+      inside += elapsed;
+      const followTime = FOLLOW_MS + ENTER_MS * Math.exp(-inside / ENTER_FADE_MS);
       const driftTime = 480;
       const easing = 1 - Math.exp(-elapsed / followTime);
       const driftEasing = 1 - Math.exp(-elapsed / driftTime);
@@ -52,8 +81,7 @@ export function useEngineeringGrid() {
       followY = (targetY - y) / followTime;
       element.style.setProperty('--hero-x', x + 'px');
       element.style.setProperty('--hero-y', y + 'px');
-      element.style.setProperty('--grid-x', (gridX + x) + 'px');
-      element.style.setProperty('--grid-y', (gridY + y) + 'px');
+      if (lines) lines.style.transform = `translate3d(${wrap(gridX + x)}px, ${wrap(gridY + y)}px, 0)`;
       const active = moving || drifting || Math.hypot(driftX, driftY) > .0001;
       previousTime = active ? time : 0;
       if (active) frame = requestAnimationFrame(animate);
@@ -61,6 +89,7 @@ export function useEngineeringGrid() {
 
     function aim(event: PointerEvent) {
       if (!motion.matches || event.pointerType !== 'mouse') return;
+      raise();
       if (pointer) {
         const dx = event.clientX - pointer.x;
         const dy = event.clientY - pointer.y;
@@ -69,6 +98,8 @@ export function useEngineeringGrid() {
           directionX = dx / distance;
           directionY = dy / distance;
         }
+      } else {
+        inside = 0;
       }
       pointer = { x: event.clientX, y: event.clientY };
       drifting = false;
@@ -81,8 +112,8 @@ export function useEngineeringGrid() {
     function release() {
       if (!motion.matches) return;
       pointer = undefined;
-      driftX += followX;
-      driftY += followY;
+      driftX = limit(driftX + followX);
+      driftY = limit(driftY + followY);
       followX = followY = 0;
       drifting = directionX !== 0 || directionY !== 0;
       targetX = x;
@@ -96,8 +127,9 @@ export function useEngineeringGrid() {
       gridX = gridY = directionX = directionY = driftX = driftY = followX = followY = 0;
       drifting = false;
       pointer = undefined;
-      element.style.removeProperty('--grid-x');
-      element.style.removeProperty('--grid-y');
+      layer?.remove();
+      layer = lines = undefined;
+      delete element.dataset.gridLayer;
       element.style.removeProperty('--hero-x');
       element.style.removeProperty('--hero-y');
     }
